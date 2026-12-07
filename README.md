@@ -1,42 +1,46 @@
 # agent-skills
 
-One source for the AI-agent skills shared by the bitanon Dart libraries:
-`convertlib`, `hashlib`, `cipherlib` and `microbench`. Edit a shared skill
-here once; every repository that uses it picks it up, with nothing to copy
-between repositories.
+[![Check](https://github.com/bitanon/agent-skills/actions/workflows/check.yml/badge.svg)](https://github.com/bitanon/agent-skills/actions/workflows/check.yml)
 
-A skill is a plain Markdown file, `skills/<name>/SKILL.md`, with `name` and
-`description` frontmatter. Any coding agent can follow it: nothing in a
-skill depends on one tool. The same repository is also a Claude Code plugin
-marketplace, so Claude Code can load the skills natively.
+The AI-agent skills shared by the bitanon Dart libraries
+([convertlib](https://github.com/bitanon/convertlib),
+[hashlib](https://github.com/bitanon/hashlib),
+[cipherlib](https://github.com/bitanon/cipherlib) and
+[microbench](https://github.com/bitanon/microbench)), kept in one place.
+Change a skill here once, and every repository that uses it gets the change.
+Nothing is copied between repositories.
 
-```text
-skills/
-  optimize/SKILL.md   measured tricks for making a Dart hot path faster
-.claude-plugin/
-  marketplace.json    Claude Code marketplace "bitanon", listing the plugin at "./"
-  plugin.json         Claude Code plugin "dart-libs"
-```
+A skill is one Markdown file, `skills/<name>/SKILL.md`, with `name` and
+`description` frontmatter. Any coding agent can follow one, because no skill
+depends on a particular tool. The repository is also a Claude Code plugin
+marketplace, so Claude Code can load the skills itself.
 
 ## Skills
 
-| Skill | Use when |
-|---|---|
-| `optimize` | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output |
+| Skill                                  | Use when                                                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [`optimize`](skills/optimize/SKILL.md) | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output |
 
-A shared skill holds only what is true for every repository. Each repository
-keeps its own files, commands and open leads in a notes file that the skill
-asks the agent to read, such as `.claude/optimize-notes.md` for `optimize`.
+A shared skill covers only what is true in every repository. Each repository
+keeps a notes file with its own files, commands and open leads, such as
+`.claude/optimize-notes.md` for `optimize`. The skill tells the agent to read
+it, and where the two disagree, the notes win.
 
 ## Use it in a repository
 
-**Any agent.** List the skills in the repository's `AGENTS.md` with where to
-read them: `skills/<name>/SKILL.md` in this repository, at
-`https://github.com/bitanon/agent-skills`, or in a checkout next to the
-library (`../agent-skills/skills/<name>/SKILL.md`).
+### Any agent
 
-**Claude Code** loads them as the plugin `dart-libs`, invoked as
-`/dart-libs:<name>`. Commit this to the repository's `.claude/settings.json`:
+List the skills in the repository's `AGENTS.md` and say where to read them:
+
+- at <https://github.com/bitanon/agent-skills>, as `skills/<name>/SKILL.md`;
+- or in a checkout next to the library, as
+  `../agent-skills/skills/<name>/SKILL.md`.
+
+### Claude Code
+
+Claude Code loads the skills as the plugin `dart-libs`. Each one is invoked
+as `/dart-libs:<name>`, and Claude also picks one when its description fits
+the task. Commit this to the repository's `.claude/settings.json`:
 
 ```json
 {
@@ -52,31 +56,54 @@ library (`../agent-skills/skills/<name>/SKILL.md`).
 }
 ```
 
-Then, once per clone, after trusting the folder:
+Then, once per clone, after you trust the folder:
 
 ```sh
 claude plugin install dart-libs@bitanon --scope project
 ```
 
-The committed setting turns the plugin on but does not download it; the
-install does. `autoUpdate` keeps the marketplace current at startup; to
-update by hand, run `claude plugin marketplace update bitanon`, then
-`claude plugin update dart-libs@bitanon`, and `/reload-plugins` in an open
-session.
+The setting turns the plugin on, but only the install downloads it.
 
-## Change a skill
+### Updates
 
-1. Edit `skills/<name>/SKILL.md`. Keep it generic in two ways: true for
-   every repository (anything else belongs in that repository's notes
-   file), and usable by any agent (plain Markdown, repository-relative
-   paths, no tool-specific variables or commands).
-2. With Claude Code, try it in a library checkout before publishing:
-   `claude --plugin-dir ../agent-skills`, then `/reload-plugins` after each
-   edit.
-3. Validate the manifests: `claude plugin validate . --strict`.
-4. Bump `version` in `.claude-plugin/plugin.json` (Claude Code keeps the
-   cached copy until it changes), commit and push.
+With `autoUpdate`, Claude Code refreshes the marketplace at startup and picks
+up a new plugin `version`. To update by hand:
 
-To add a skill, create `skills/<name>/SKILL.md` with `name` and
-`description` frontmatter, list it in the table above, remove the copies in
-the repositories, and update their `AGENTS.md` skill tables.
+```sh
+claude plugin marketplace update bitanon
+claude plugin update dart-libs@bitanon
+```
+
+Then run `/reload-plugins` in any open session.
+
+### Troubleshooting
+
+| Symptom                            | Fix                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/dart-libs:...` is unknown        | Run the install command above in this clone.                                                                             |
+| An edit to a skill doesn't show up | Bump the plugin `version`. Claude Code keeps its cached copy until the version changes.                                  |
+| Testing an unpublished edit        | Start Claude Code in the library with `claude --plugin-dir ../agent-skills`, then run `/reload-plugins` after each edit. |
+
+## Contributing
+
+[AGENTS.md](AGENTS.md) holds the rules for writing a skill and the steps for
+changing one. In short:
+
+1. Edit `skills/<name>/SKILL.md`. Keep it generic in two ways: true for every
+   repository, and usable by any agent (plain Markdown, paths relative to the
+   repository, no tool-specific variables).
+2. Add a line to `CHANGELOG.md`.
+3. Run the checks:
+
+   ```sh
+   python scripts/check.py
+   claude plugin validate . --strict   # if Claude Code is installed
+   ```
+
+To add a skill, create `skills/<name>/SKILL.md` and add it to the table above
+(`scripts/check.py` fails until you do). Then remove the copies from the
+repositories and update their `AGENTS.md` skill tables.
+
+## License
+
+[BSD 3-Clause](LICENSE).
