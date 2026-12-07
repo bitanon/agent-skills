@@ -1,0 +1,108 @@
+---
+name: commit-and-changelog
+description: Finish a change for the owner: split the diff into logical commits, write the CHANGELOG entry under `# _next_` in the repository's style, and propose each commit title. Use when a change is done, before "commit this", or when asked for a commit message or CHANGELOG entry.
+---
+
+# Commit and CHANGELOG
+
+A finished change leaves the tree with three things the owner can review:
+the CHANGELOG entry (when users can see the change), the files of each
+commit, and a proposed title for each. First read the repository's notes
+(last section): its CHANGELOG style, its title examples, and what needs
+no entry there.
+
+## Hard rules
+
+- **Commit only when the owner's current message asks.** An earlier
+  approval, or "finish the task", is not a request to commit. Otherwise
+  leave the tree as it is and propose the titles.
+- **Never edit a released section** of the CHANGELOG (`# X.Y.Z`). New
+  entries go under `# _next_` at the top; create it if missing. The owner
+  renames it at release (the `release` skill).
+- **No attribution.** No `Co-Authored-By:` or other trailer, no
+  "Generated with" footer in commits or pull requests.
+- **Leave the owner's work alone.** Changes you did not make stay out of
+  your commits and out of your CHANGELOG bullets; name them in the report.
+- **Never** amend, rebase, force-push or skip hooks unless asked.
+
+## Steps
+
+1. **Read the diff.**
+   ```sh
+   git status --short
+   git diff --stat; git diff --cached --stat
+   ```
+   Note what was staged before you started, and which files you did not
+   touch.
+2. **Split it into logical commits.** One change per commit: a feature
+   with its tests and docs is one; an unrelated fix, a tooling change or a
+   regenerated benchmark is another. List the files of each. A change to
+   public API carries its README, example and integration-app updates in
+   the same commit.
+3. **Decide whether users can see it.** A CHANGELOG entry for:
+   - new, removed or renamed public API, options or executables;
+   - changed output or behavior, including a fix users can observe;
+   - performance, with the measured speedup and the platform;
+   - the SDK floor or a runtime dependency constraint;
+   - user-facing docs worth announcing.
+
+   No entry for tests (`test/`, `test_integration/`), tooling (`tool/`,
+   `scripts/`), CI, internal refactors with identical behavior, agent
+   files (`AGENTS.md`, `CLAUDE.md`, `.claude/`), benchmark sources and
+   results, or a dev-dependency bump, unless the notes say otherwise.
+4. **Write the entry** under `# _next_`. Every repository uses the same
+   shape, so the CHANGELOGs read alike:
+   ```markdown
+   # _next_
+
+   One sentence that sums up the version for a user.
+
+   - 💥 **Breaking Changes**
+     - ...
+   - ✨ **New**
+     - ...
+   ```
+   - **The summary** is one plain line under the heading, no bullet: the
+     version's main change in a user's words. Rewrite it whenever a new
+     bullet changes what the version is about.
+   - **The groups,** in this order, each an icon and a bold name:
+     💥 **Breaking Changes**, ✨ **New**, ⚡ **Performance**,
+     🐛 **Fixes**, 📝 **Documentation**, 📦 **Dependencies**. Use only the
+     groups you need; the bullets go under them, indented 2 spaces.
+   - Written for users: what changed for them, not how the code changed.
+     Name who is affected and what they must do.
+   - A breaking change gives the migration (`` `old` -> `new` ``).
+   - Identifiers in backticks; issue numbers as `#NN`.
+   - A performance claim gives the factor, the input size and the
+     platform ("about 3x faster from 1 KB on the VM"), and only numbers you
+     measured (the `benchmark` skill).
+   - A fix says what was wrong and for which inputs.
+   - Extend an existing `# _next_` bullet on the same topic instead of
+     adding a near-duplicate. The `release` skill polishes and compacts
+     the whole section before it ships.
+5. **Write each title:**
+   - imperative and capitalized ("Add", "Fix", "Speed up"), no trailing
+     period, no `feat:`-style prefix;
+   - one change, about 72 characters at most;
+   - identifiers in backticks, issue numbers as `#NN`;
+   - a body only when the reason is not obvious from the title and diff:
+     wrapped at 72, saying why.
+
+   A release commit is `Version X.Y.Z` and belongs to the `release` skill.
+6. **Commit, if asked.** Stage the listed paths by name, never `git add -A`
+   or `git add .`. Then `git status --short` to confirm that only the
+   owner's untouched work remains.
+
+## Report
+
+For each commit: its files, its title, and whether it carries a
+CHANGELOG bullet (quote the bullet). Then the files left out and why: the
+owner's own work, generated files, or anything you were unsure of. Say
+whether you committed or only proposed.
+
+## In this repository
+
+Read `.claude/commit-and-changelog-notes.md` at the repository root when
+it exists. It holds only what this file cannot know, such as what counts
+as breaking there; it never changes the CHANGELOG shape. Where the two
+disagree on anything else, the repository's notes win.

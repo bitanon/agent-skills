@@ -1,3 +1,31 @@
+# _next_
+
+Shared skills for preflight, release, benchmarks, integration and commits.
+
+- Add the `preflight` skill: run every CI gate locally and report one
+  table. Repositories add their own gates in `.claude/preflight-notes.md`.
+- Add the `release` skill: tag-driven publish to pub.dev. Repositories
+  give their branch, version rules and sibling packages in
+  `.claude/release-notes.md`.
+- Add the `benchmark` skill: add a benchmark on microbench, measure a
+  change before and after with identical output, and regenerate
+  BENCHMARK.md only on a reference machine. Repositories give their files,
+  inputs and traps in `.claude/benchmark-notes.md`.
+- Add the `integration` skill: keep the `test_integration/` consumer app
+  calling every public API element. Repositories give their layout and
+  traps in `.claude/integration-notes.md`.
+- Add the `commit-and-changelog` skill: split a finished change into
+  logical commits, write its CHANGELOG entry under `# _next_` (a one-line
+  summary, then groups with icons), and propose the titles.
+- Add the `bug-fix` skill: a minimal repro, an expected value from an
+  outside source, a regression test proven to fail before the fix, the
+  root cause, and the same bug hunted in sibling code.
+- Add the `prove-correctness` skill: cited known-answer vectors,
+  differential tests, agreement between every path, rare branches hit on
+  purpose, every platform, and a mutation spot-check, reported as one
+  evidence table. Repositories give their CHANGELOG style and title examples in
+  `.claude/commit-and-changelog-notes.md`.
+
 # 0.1.0
 
 - Add the `optimize` skill: measured tricks for making a Dart hot path

@@ -19,6 +19,13 @@ marketplace, so Claude Code can load the skills itself.
 
 | Skill                                  | Use when                                                                                                  |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [`preflight`](skills/preflight/SKILL.md) | before committing or "is this ready?": every CI gate run locally, one report table |
+| [`release`](skills/release/SKILL.md) | releasing to pub.dev: version, CHANGELOG, tag, CI watch, then the dependent bumps |
+| [`bug-fix`](skills/bug-fix/SKILL.md) | any bug, wrong output or crash: minimal repro, a regression test that fails before, root cause, siblings |
+| [`prove-correctness`](skills/prove-correctness/SKILL.md) | a new algorithm, a refactor, an audit or "is this correct?": cited vectors, differential tests, every path and platform, mutations |
+| [`commit-and-changelog`](skills/commit-and-changelog/SKILL.md) | a change is done: split it into commits, write the CHANGELOG entry, propose the titles |
+| [`integration`](skills/integration/SKILL.md) | any public API change: call it from the `test_integration/` consumer app, check API coverage |
+| [`benchmark`](skills/benchmark/SKILL.md) | adding a benchmark, measuring a change before and after with identical output, or regenerating BENCHMARK.md |
 | [`optimize`](skills/optimize/SKILL.md) | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output |
 
 A shared skill covers only what is true in every repository. Each repository

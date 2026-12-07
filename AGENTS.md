@@ -19,7 +19,8 @@ Run `python scripts/check.py` after every change; it must print `OK`.
   `.claude-plugin/` and the README.
 - **True for every repository.** Repository specifics go in that
   repository's `.claude/<skill>-notes.md`, which the skill asks the agent to
-  read.
+  read. Notes hold only what differs from the skill or adds to it; they
+  never restate its rules.
 - **No provenance or machine names.** State the trick and its measured
   effect, not where it came from or which computer measured it.
 - **The folder name is the skill name,** and the `description` says when to
