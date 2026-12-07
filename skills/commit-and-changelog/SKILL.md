@@ -1,15 +1,16 @@
 ---
 name: "commit-and-changelog"
-description: "Finish a change for the owner: split the diff into logical commits, write the CHANGELOG entry under `# _next_` in the repository's style, and propose each commit title. Use when a change is done, before \"commit this\", or when asked for a commit message or CHANGELOG entry."
+description: "Finish a change for the owner: split the diff into logical commits, write the CHANGELOG entry under `# _next_` in the shared shape, and propose each commit title. Use when a change is done, before \"commit this\", or when asked for a commit message or CHANGELOG entry."
 ---
 
 # Commit and CHANGELOG
 
 A finished change leaves the tree with three things the owner can review:
 the CHANGELOG entry (when users can see the change), the files of each
-commit, and a proposed title for each. First read the repository's notes
-(last section): its CHANGELOG style, its title examples, and what needs
-no entry there.
+commit, and a proposed title for each. The CHANGELOG shape below is the
+same in every repository. First read the repository's notes (last
+section): what counts as breaking there, and anything else this file
+cannot know.
 
 ## Hard rules
 

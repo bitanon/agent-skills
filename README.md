@@ -2,75 +2,49 @@
 
 [![Check](https://github.com/bitanon/agent-skills/actions/workflows/check.yml/badge.svg)](https://github.com/bitanon/agent-skills/actions/workflows/check.yml)
 
-The AI-agent skills shared by the bitanon Dart libraries
-([convertlib](https://github.com/bitanon/convertlib),
-[hashlib](https://github.com/bitanon/hashlib),
-[cipherlib](https://github.com/bitanon/cipherlib) and
-[microbench](https://github.com/bitanon/microbench)), kept in one place.
-Change a skill here once, and every repository that uses it gets the change.
-Nothing is copied between repositories.
+Shared coding-agent skills for the bitanon Dart libraries.
 
-A skill is one Markdown file, `skills/<name>/SKILL.md`, with portable
-[Agent Skills](https://agentskills.io/specification) frontmatter.
-Claude Code, OpenAI Codex, and agents with access to the Markdown can
-all use the same files.
+[convertlib](https://github.com/bitanon/convertlib) ·
+[hashlib](https://github.com/bitanon/hashlib) ·
+[cipherlib](https://github.com/bitanon/cipherlib) ·
+[microbench](https://github.com/bitanon/microbench)
+
+Each workflow lives in `skills/<name>/SKILL.md`. Claude Code, OpenAI Codex,
+and other agents can use the same Markdown files.
+[Agent Skills specification](https://agentskills.io/specification)
 
 ## Skills
 
-| Skill                                                          | Use when                                                                                                                           |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [`preflight`](skills/preflight/SKILL.md)                       | before committing or "is this ready?": every CI gate run locally, one report table                                                 |
-| [`release`](skills/release/SKILL.md)                           | releasing to pub.dev: version, CHANGELOG, tag, CI watch, then the dependent bumps                                                  |
-| [`bug-fix`](skills/bug-fix/SKILL.md)                           | any bug, wrong output or crash: minimal repro, a regression test that fails before, root cause, siblings                           |
-| [`prove-correctness`](skills/prove-correctness/SKILL.md)       | a new algorithm, a refactor, an audit or "is this correct?": cited vectors, differential tests, every path and platform, mutations |
-| [`commit-and-changelog`](skills/commit-and-changelog/SKILL.md) | a change is done: split it into commits, write the CHANGELOG entry, propose the titles                                             |
-| [`integration`](skills/integration/SKILL.md)                   | any public API change: call it from the `test_integration/` consumer app, check API coverage                                       |
-| [`benchmark`](skills/benchmark/SKILL.md)                       | adding a benchmark, measuring a change before and after with identical output, or regenerating BENCHMARK.md                        |
-| [`optimize`](skills/optimize/SKILL.md)                         | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output                          |
+| Skill                                                          | What it does                                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [`preflight`](skills/preflight/SKILL.md)                       | Run every applicable CI gate locally and report the results in one table.                                    |
+| [`bug-fix`](skills/bug-fix/SKILL.md)                           | Build a minimal reproduction and a regression test, fix the root cause, and check related code paths.        |
+| [`prove-correctness`](skills/prove-correctness/SKILL.md)       | Check an implementation with cited vectors, differential tests, platform coverage, and mutation spot-checks. |
+| [`integration`](skills/integration/SKILL.md)                   | Exercise public API changes from the `test_integration/` consumer app and check API coverage.                |
+| [`benchmark`](skills/benchmark/SKILL.md)                       | Add benchmarks, compare before and after with identical output, or regenerate `BENCHMARK.md`.                |
+| [`optimize`](skills/optimize/SKILL.md)                         | Improve hot paths using measured Dart techniques and verify that output stays identical.                     |
+| [`commit-and-changelog`](skills/commit-and-changelog/SKILL.md) | Group a finished change into logical commits, propose titles, and write the changelog entry.                 |
+| [`release`](skills/release/SKILL.md)                           | Publish a Dart package to pub.dev, verify the release, and update dependent packages.                        |
 
-A shared skill covers what is true in every repository that uses it. Each
-library can keep notes in `.claude/<skill>-notes.md`. These are ordinary
-Markdown files that any agent can read. The notes give the library's own
-files, commands and open leads and take precedence over the shared skill.
+## Use the skills
 
-## Use it in a repository
+### Read a skill directly
 
-### Any agent
+Use the skill list in the library's `AGENTS.md`. With a sibling checkout, open
+`../agent-skills/skills/<name>/SKILL.md`. Follow any references to other shared
+skills from the same checkout. The files are also available in the
+[GitHub skill directory](https://github.com/bitanon/agent-skills/tree/main/skills).
 
-The library's `AGENTS.md` lists the shared skills it uses. Open
-`../agent-skills/skills/<name>/SKILL.md` if you have a sibling checkout.
-You can also read the same file in the
-[shared repository](https://github.com/bitanon/agent-skills/tree/main/skills).
-Use the library root for commands and repository-specific notes. When a
-skill refers to another shared skill by name, read it from the same source.
-
-### OpenAI Codex
-
-For automatic discovery and invocation such as `$preflight`, link each applicable
-skill from the sibling checkout into the library's `.agents/skills/`.
-On macOS or Linux, run this from the library root:
-
-```sh
-mkdir -p .agents/skills
-ln -s ../../../agent-skills/skills/preflight .agents/skills/preflight
-```
-
-In PowerShell on Windows, use a directory junction:
-
-```powershell
-New-Item -ItemType Directory -Path .agents/skills -Force | Out-Null
-$skillPath = (Resolve-Path ../agent-skills/skills/preflight).Path
-New-Item -ItemType Junction -Path .agents/skills/preflight -Target $skillPath
-```
-
-Repeat for the skills the library uses. Each link points to the shared
-source file's folder. See the [Codex skill discovery guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills).
+Run commands from the library root. If the library has
+`.claude/<skill>-notes.md`, read it for local paths, commands, and conventions.
+Those notes take precedence where they differ from the shared skill.
 
 ### Claude Code
 
-Claude Code loads the skills as the plugin `dart-libs`. Each one is invoked
-as `/dart-libs:<name>`, and Claude also picks one when its description fits
-the task. Commit this to the repository's `.claude/settings.json`:
+Claude Code loads the skills through the `bitanon` plugin. It can select
+a skill automatically, and you can invoke one with `/bitanon:<name>`.
+The library's `.claude/settings.json` declares the marketplace and enables
+the plugin.
 
 ```json
 {
@@ -81,60 +55,80 @@ the task. Commit this to the repository's `.claude/settings.json`:
     }
   },
   "enabledPlugins": {
-    "dart-libs@bitanon": true
+    "bitanon@bitanon": true
   }
 }
 ```
 
-Then, once per clone, after you trust the folder:
+After trusting the library folder, install the plugin once per clone from
+the library root. The shared settings enable the plugin and each clone
+downloads its own copy.
 
 ```sh
-claude plugin install dart-libs@bitanon --scope project
+claude plugin install bitanon@bitanon --scope project
 ```
 
-The setting turns the plugin on, but only the install downloads it.
-
-### Updates
-
-With `autoUpdate`, Claude Code refreshes the marketplace at startup and picks
-up a new plugin `version`. To update by hand:
+With `autoUpdate` enabled, Claude Code refreshes the marketplace after
+startup. To refresh it and update the plugin manually, run these commands.
 
 ```sh
 claude plugin marketplace update bitanon
-claude plugin update dart-libs@bitanon
+claude plugin update bitanon@bitanon
 ```
 
-Then run `/reload-plugins` in any open session.
+Run `/reload-plugins` in an open session after installing or updating the plugin.
+To test unpublished changes, start Claude Code from the library root with
+`claude --plugin-dir ../agent-skills` and reload after each edit.
+[Claude Code plugin installation](https://code.claude.com/docs/en/plugins/install)
 
-### Troubleshooting
+### OpenAI Codex
 
-| Symptom                            | Fix                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `/dart-libs:...` is unknown        | Run the install command above in this clone.                                                                             |
-| An edit to a skill doesn't show up | Bump the plugin `version`. Claude Code keeps its cached copy until the version changes.                                  |
-| Testing an unpublished edit        | Start Claude Code in the library with `claude --plugin-dir ../agent-skills`, then run `/reload-plugins` after each edit. |
+Link skills from the sibling checkout into the library's `.agents/skills/`
+directory for automatic discovery and invocation by name, such as `$preflight`.
+[Codex skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+From the library root on macOS or Linux, link `preflight` as follows.
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../../agent-skills/skills/preflight .agents/skills/preflight
+```
+
+On Windows, create a directory junction from the library root in PowerShell.
+
+```powershell
+New-Item -ItemType Directory -Path .agents/skills -Force | Out-Null
+$skillPath = (Resolve-Path ../agent-skills/skills/preflight).Path
+New-Item -ItemType Junction -Path .agents/skills/preflight -Target $skillPath
+```
+
+Repeat for each skill the library uses.
 
 ## Contributing
 
-[AGENTS.md](AGENTS.md) holds the rules for writing a skill and the steps for
-changing one. In short:
+Follow the skill authoring and release rules in [AGENTS.md](AGENTS.md).
 
-1. Edit `skills/<name>/SKILL.md`. Keep it generic in two ways: true for every
-   repository, and usable by any agent (plain Markdown, paths relative to the
-   repository, no tool-specific variables). Use only `name` and
-   `description` in the YAML frontmatter and write each value as a
-   double-quoted string on one line.
-2. Add a line to `CHANGELOG.md`.
-3. Run the checks:
+1. Edit `skills/<name>/SKILL.md`. Use `name` and `description` as one-line,
+   double-quoted YAML strings. Keep the instructions in plain Markdown and
+   put library-specific details in the library's notes.
+2. Add an entry under `# _next_` in `CHANGELOG.md`.
+3. Run the repository check, plus plugin validation if Claude Code is installed.
 
    ```sh
    python scripts/check.py
    claude plugin validate . --strict   # if Claude Code is installed
    ```
 
-To add a skill, create `skills/<name>/SKILL.md` and add it to the table above
-(`scripts/check.py` fails until you do). Then remove the copies from the
-repositories and update their `AGENTS.md` skill tables.
+When adding a shared skill, add it to the table above. Update the
+`AGENTS.md` files in the libraries that use it and replace any local
+copies with a reference to the shared file.
+
+### Release the plugin
+
+Rename `# _next_` in `CHANGELOG.md` to the new version and set the same
+version in `.claude-plugin/plugin.json` in one commit. GitHub Actions tags
+that commit as `vX.Y.Z` after checks pass on `main`. The version bump lets
+Claude Code refresh its cached copy.
 
 ## License
 

@@ -1,6 +1,6 @@
 {
-  "name": "dart-libs",
-  "displayName": "Dart libraries",
+  "name": "bitanon",
+  "displayName": "Bitanon Dart libraries",
   "description": "Shared skills for the bitanon Dart libraries (convertlib, hashlib, cipherlib, microbench).",
   "version": "0.2.0",
   "author": { "name": "Sudipto Chandra" },

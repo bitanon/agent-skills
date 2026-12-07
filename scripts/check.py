@@ -21,7 +21,7 @@ FORBIDDEN = {
     re.compile(r"\$\{CLAUDE_"): "tool-specific variable `${CLAUDE_...}`",
     re.compile(r"[A-Za-z]:\\"): "absolute Windows path",
     re.compile(r"(^|[\s`(])/(Users|home)/"): "absolute home path",
-    re.compile(r"\bdart-libs:"): "plugin-qualified skill name; use the bare name",
+    re.compile(r"\bbitanon:"): "plugin-qualified skill name; use the bare name",
 }
 
 

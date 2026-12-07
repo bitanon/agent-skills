@@ -15,7 +15,7 @@ Run `python scripts/check.py` after every change; it must print `OK`.
 ## Rules for a skill
 
 - **Any agent can follow it.** Plain Markdown, no `${CLAUDE_*}` variables,
-  no tool names, no `dart-libs:` prefixes. Claude Code specifics go only in
+  no tool names, no `bitanon:` prefixes. Claude Code specifics go only in
   `.claude-plugin/` and the README.
 - **True for every repository.** Repository specifics go in that
   repository's `.claude/<skill>-notes.md`, which the skill asks the agent to

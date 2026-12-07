@@ -1,3 +1,19 @@
+# _next_
+
+The Claude Code plugin is now called `bitanon`.
+
+- 💥 **Breaking Changes**
+  - The plugin `dart-libs` is renamed to `bitanon`: skills are invoked as
+    `/bitanon:<skill>`. In each library, enable `bitanon@bitanon` in
+    `.claude/settings.json`, then run
+    `claude plugin install bitanon@bitanon --scope project`.
+- 🐛 **Fixes**
+  - `commit-and-changelog` no longer says each repository has its own
+    changelog style: the shape is the same everywhere, and the notes only
+    say what counts as breaking.
+  - `benchmark` says again when to use it, so agents pick it for "is this
+    faster?" and other speed work.
+
 # 0.2.0
 
 Shared skills for developing and releasing Dart libraries now work across coding agents.

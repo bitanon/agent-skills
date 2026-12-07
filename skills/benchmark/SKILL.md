@@ -1,6 +1,6 @@
 ---
 name: "benchmark"
-description: "Add microbench benchmarks for Dart algorithms or competing packages, measure performance before and after a change while verifying identical output, or regenerate BENCHMARK.md on a reference machine."
+description: "Add microbench benchmarks for Dart algorithms or competing packages, measure performance before and after a change while verifying identical output, or regenerate BENCHMARK.md on a reference machine. Use for a new algorithm or competing package, \"add benchmarks\", any speed-motivated change, \"is this faster?\", or refreshing benchmark tables."
 ---
 
 # Benchmark: add one, or measure a change
@@ -156,7 +156,7 @@ it in different ways, as the notes suggest. For suite rows, run
 
 ### B2. Baseline, then candidate
 
-The baseline is `HEAD` unless the arguments give another ref:
+The baseline is `HEAD` unless the owner names another ref:
 
 ```sh
 mkdir -p build
