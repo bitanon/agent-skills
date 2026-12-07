@@ -1,6 +1,6 @@
 ---
 name: "testing"
-description: "Write tests whose expected values come from outside the code, run them on the VM, node and wasm, and keep lib/ at 100% line coverage by closing each uncovered line by its cause. For a new algorithm, a large refactor, an audit or \"is this correct?\", add two independent references, mutation checks and an evidence table. Use when writing or fixing tests, when the coverage check fails, or when new lib/ code lands."
+description: "Write tests whose expected values come from outside the code, in the shared test/ layout with long vectors in fixtures/, run them on the VM, node and wasm, and keep lib/ at 100% line coverage by closing each uncovered line by its cause. For a new algorithm, a large refactor, an audit or \"is this correct?\", add two independent references, mutation checks and an evidence table. Use when writing or fixing tests, when the coverage check fails, or when new lib/ code lands."
 ---
 
 # Testing
@@ -28,6 +28,46 @@ lives, and its traps.
 - **Don't change a test to make it pass.** A test that disagrees with a
   cited source is a finding: report it and ask. Never loosen an `expect`,
   change an expected value, or skip a test to get green.
+
+## Lay out the tests
+
+Every repository uses the same folders; a folder exists only when it has
+tests. The notes say what goes where in this repository.
+
+```text
+test/
+  <feature>_test.dart   one per public feature (codec, algorithm, cipher,
+                        class), named after its lib/src file
+  core/                 the base classes and shared machinery
+  compare/              differential tests against other packages or a
+                        spec algorithm written out, <feature>_test.dart
+  platform/             one platform's code against another: a 32-bit or
+                        web version against the VM's, web-only behavior
+  regression/           bugs that cut across features
+  fixtures/             long vector tables, <feature>_vectors.dart
+  utils.dart            shared helpers (random inputs, input-type checks)
+```
+
+- **Groups** are named after the feature, then what they check:
+  `'<Feature> known answers'`, `'<Feature> round trip'`,
+  `'<Feature> paths agree'`, `'<Feature> rejection'`, plus named groups
+  for rare branches. A test file is the logic; it reads as a list of
+  claims.
+- **Fixtures:** a vector table longer than a screen moves out of the test
+  file into `test/fixtures/<feature>_vectors.dart`, as a public top-level
+  `const` named after the feature (`utf16DecodeVectors`), its source
+  cited above it. Prefer a list of records, one per vector:
+  ```dart
+  // RFC 4648, section 10.
+  const base64Vectors = [
+    ('', ''),
+    ('f', 'Zg=='),
+  ];
+  ```
+  The test file imports it and loops: one `test` per vector, its name
+  built from the input, so a failure names the vector.
+- **A file that imports `dart:io`** carries `@TestOn('vm')`; keep web-safe
+  tests out of it so node and wasm run them too.
 
 ## Write the tests
 
@@ -152,6 +192,6 @@ For a proof, the evidence table and its gaps.
 ## In this repository
 
 Read `.claude/testing-notes.md` at the repository root when it exists. It
-holds only what this file cannot know: the trusted references, where each
-kind of test lives, and the repository's own traps. Where the two disagree,
+holds only what this file cannot know: the trusted references, which
+folders it uses and what goes in each, and the repository's own traps. Where the two disagree,
 the repository's notes win.

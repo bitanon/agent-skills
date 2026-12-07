@@ -1,3 +1,13 @@
+# _next_
+
+The `testing` skill gives every repository the same test layout.
+
+- ✨ **New**
+  - `testing` describes the shared `test/` layout (`core/`, `compare/`,
+    `platform/`, `regression/`, `fixtures/`), group names, and where long
+    vector tables go (`test/fixtures/<feature>_vectors.dart`). Repository
+    notes now say only which folders they use and what goes in each.
+
 # 0.4.0
 
 One `testing` skill now covers writing tests, running them everywhere and closing coverage.
