@@ -1,4 +1,4 @@
-# _next_
+# 0.2.0
 
 Shared skills for developing and releasing Dart libraries now work across coding agents.
 
