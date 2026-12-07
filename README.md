@@ -10,38 +10,61 @@ The AI-agent skills shared by the bitanon Dart libraries
 Change a skill here once, and every repository that uses it gets the change.
 Nothing is copied between repositories.
 
-A skill is one Markdown file, `skills/<name>/SKILL.md`, with `name` and
-`description` frontmatter. Any coding agent can follow one, because no skill
-depends on a particular tool. The repository is also a Claude Code plugin
-marketplace, so Claude Code can load the skills itself.
+A skill is one Markdown file, `skills/<name>/SKILL.md`, with portable
+[Agent Skills](https://agentskills.io/specification) frontmatter.
+Claude Code, OpenAI Codex, and agents with access to the Markdown can
+all use the same files.
 
 ## Skills
 
-| Skill                                  | Use when                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [`preflight`](skills/preflight/SKILL.md) | before committing or "is this ready?": every CI gate run locally, one report table |
-| [`release`](skills/release/SKILL.md) | releasing to pub.dev: version, CHANGELOG, tag, CI watch, then the dependent bumps |
-| [`bug-fix`](skills/bug-fix/SKILL.md) | any bug, wrong output or crash: minimal repro, a regression test that fails before, root cause, siblings |
-| [`prove-correctness`](skills/prove-correctness/SKILL.md) | a new algorithm, a refactor, an audit or "is this correct?": cited vectors, differential tests, every path and platform, mutations |
-| [`commit-and-changelog`](skills/commit-and-changelog/SKILL.md) | a change is done: split it into commits, write the CHANGELOG entry, propose the titles |
-| [`integration`](skills/integration/SKILL.md) | any public API change: call it from the `test_integration/` consumer app, check API coverage |
-| [`benchmark`](skills/benchmark/SKILL.md) | adding a benchmark, measuring a change before and after with identical output, or regenerating BENCHMARK.md |
-| [`optimize`](skills/optimize/SKILL.md) | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output |
+| Skill                                                          | Use when                                                                                                                           |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [`preflight`](skills/preflight/SKILL.md)                       | before committing or "is this ready?": every CI gate run locally, one report table                                                 |
+| [`release`](skills/release/SKILL.md)                           | releasing to pub.dev: version, CHANGELOG, tag, CI watch, then the dependent bumps                                                  |
+| [`bug-fix`](skills/bug-fix/SKILL.md)                           | any bug, wrong output or crash: minimal repro, a regression test that fails before, root cause, siblings                           |
+| [`prove-correctness`](skills/prove-correctness/SKILL.md)       | a new algorithm, a refactor, an audit or "is this correct?": cited vectors, differential tests, every path and platform, mutations |
+| [`commit-and-changelog`](skills/commit-and-changelog/SKILL.md) | a change is done: split it into commits, write the CHANGELOG entry, propose the titles                                             |
+| [`integration`](skills/integration/SKILL.md)                   | any public API change: call it from the `test_integration/` consumer app, check API coverage                                       |
+| [`benchmark`](skills/benchmark/SKILL.md)                       | adding a benchmark, measuring a change before and after with identical output, or regenerating BENCHMARK.md                        |
+| [`optimize`](skills/optimize/SKILL.md)                         | before optimizing a hot path: what things cost, tricks that pay off, traps, how to prove identical output                          |
 
-A shared skill covers only what is true in every repository. Each repository
-keeps a notes file with its own files, commands and open leads, such as
-`.claude/optimize-notes.md` for `optimize`. The skill tells the agent to read
-it, and where the two disagree, the notes win.
+A shared skill covers what is true in every repository that uses it. Each
+library can keep notes in `.claude/<skill>-notes.md`. These are ordinary
+Markdown files that any agent can read. The notes give the library's own
+files, commands and open leads and take precedence over the shared skill.
 
 ## Use it in a repository
 
 ### Any agent
 
-List the skills in the repository's `AGENTS.md` and say where to read them:
+The library's `AGENTS.md` lists the shared skills it uses. Open
+`../agent-skills/skills/<name>/SKILL.md` if you have a sibling checkout.
+You can also read the same file in the
+[shared repository](https://github.com/bitanon/agent-skills/tree/main/skills).
+Use the library root for commands and repository-specific notes. When a
+skill refers to another shared skill by name, read it from the same source.
 
-- at <https://github.com/bitanon/agent-skills>, as `skills/<name>/SKILL.md`;
-- or in a checkout next to the library, as
-  `../agent-skills/skills/<name>/SKILL.md`.
+### OpenAI Codex
+
+For automatic discovery and invocation such as `$preflight`, link each applicable
+skill from the sibling checkout into the library's `.agents/skills/`.
+On macOS or Linux, run this from the library root:
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../../agent-skills/skills/preflight .agents/skills/preflight
+```
+
+In PowerShell on Windows, use a directory junction:
+
+```powershell
+New-Item -ItemType Directory -Path .agents/skills -Force | Out-Null
+$skillPath = (Resolve-Path ../agent-skills/skills/preflight).Path
+New-Item -ItemType Junction -Path .agents/skills/preflight -Target $skillPath
+```
+
+Repeat for the skills the library uses. Each link points to the shared
+source file's folder. See the [Codex skill discovery guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills).
 
 ### Claude Code
 
@@ -98,7 +121,9 @@ changing one. In short:
 
 1. Edit `skills/<name>/SKILL.md`. Keep it generic in two ways: true for every
    repository, and usable by any agent (plain Markdown, paths relative to the
-   repository, no tool-specific variables).
+   repository, no tool-specific variables). Use only `name` and
+   `description` in the YAML frontmatter and write each value as a
+   double-quoted string on one line.
 2. Add a line to `CHANGELOG.md`.
 3. Run the checks:
 

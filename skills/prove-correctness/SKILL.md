@@ -1,6 +1,6 @@
 ---
-name: prove-correctness
-description: Prove an implementation matches its spec with evidence from outside the code: cited known-answer vectors, differential tests against independent implementations, agreement between every path, rare branches hit on purpose, every platform, and a mutation spot-check. Use for a new algorithm, a refactor, an audit, or "is this correct?".
+name: "prove-correctness"
+description: "Prove an implementation matches its spec with evidence from outside the code: cited known-answer vectors, differential tests against independent implementations, agreement between every path, rare branches hit on purpose, every platform, and a mutation spot-check. Use for a new algorithm, a refactor, an audit, or \"is this correct?\"."
 ---
 
 # Prove correctness

@@ -1,7 +1,6 @@
 ---
-name: optimize
-description: Measured playbook for making a Dart hot path faster, VM first: what things cost, tricks that pay off, traps, and how to prove identical output. Read before optimizing, "make it faster", or "push the algorithm further".
-argument-hint: "<algorithm or file>"
+name: "optimize"
+description: "Measured playbook for making a Dart hot path faster, VM first: what things cost, tricks that pay off, traps, and how to prove identical output. Read before optimizing, \"make it faster\", or \"push the algorithm further\"."
 ---
 
 # Optimize: measured tricks, not folklore

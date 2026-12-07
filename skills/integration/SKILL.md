@@ -1,6 +1,6 @@
 ---
-name: integration
-description: Maintain a Dart package's test_integration/ consumer app, which runs every public feature the way an application does, and check that it names every public API element. Use when adding or changing any public API (a class, member, function, option or variant), when the integration gate fails, or for "integration test".
+name: "integration"
+description: "Maintain a Dart package's test_integration/ consumer app, which runs every public feature the way an application does, and check that it names every public API element. Use when adding or changing any public API (a class, member, function, option or variant), when the integration gate fails, or for \"integration test\"."
 ---
 
 # Integration test: the package as a real app uses it

@@ -23,8 +23,10 @@ Run `python scripts/check.py` after every change; it must print `OK`.
   never restate its rules.
 - **No provenance or machine names.** State the trick and its measured
   effect, not where it came from or which computer measured it.
-- **The folder name is the skill name,** and the `description` says when to
-  use the skill.
+- **Use portable Agent Skills frontmatter.** Put only `name` and
+  `description` in the YAML header, with each value on one line as a
+  double-quoted string. The name equals the folder name, and the
+  description says when to use the skill.
 
 ## Changing a skill
 

@@ -1,7 +1,6 @@
 ---
-name: preflight
-description: Run every CI gate of a Dart package locally (format, analyze, vm/node/wasm tests, integration, coverage, plus the repository's own gates) and report one table. Use before committing, "is this ready?", "check", "verify", "run the checks", after any code change, or a release.
-argument-hint: "[release]"
+name: "preflight"
+description: "Run every CI gate of a Dart package locally (format, analyze, vm/node/wasm tests, integration, coverage, plus the repository's own gates) and report one table. Use before committing, \"is this ready?\", \"check\", \"verify\", \"run the checks\", after any code change, or a release."
 ---
 
 # Preflight: mirror CI locally
@@ -24,7 +23,7 @@ commands, add gates, and win where they disagree with this file.
 | 6 | integration | from the notes | the repository has `test_integration/` |
 | 7 | coverage | `sh scripts/coverage.sh`, then `dart run tool/check_coverage.dart` | `lib/` changed |
 | 8 | repository gates | from the notes | as the notes say |
-| 9 | publish | `dart pub publish --dry-run` | `release` argument, or a release |
+| 9 | publish | `dart pub publish --dry-run` | release preflight requested or a release is underway |
 
 - **Run the full suites,** never only the touched test file: shared code is
   tested from many files. Iterating mid-task with one file is fine;

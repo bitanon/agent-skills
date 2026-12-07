@@ -14,6 +14,7 @@ from pathlib import Path
 problems = []
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+SKILL_FIELDS = {"name", "description"}
 
 # Text that ties a skill to one agent or one machine.
 FORBIDDEN = {
@@ -39,16 +40,29 @@ def read_json(path):
 
 
 def frontmatter(path, text):
-    """Parse the flat `key: value` frontmatter that skills use."""
+    """Parse our YAML frontmatter with JSON-style quoted strings."""
     match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
     if not match:
         fail(path, "must start with `---` frontmatter, closed by `---`")
         return None
     meta = {}
-    for line in match.group(1).splitlines():
-        key, sep, value = line.partition(":")
-        if sep:
-            meta[key.strip()] = value.strip().strip("\"'")
+    for number, line in enumerate(match.group(1).splitlines(), start=2):
+        where = f"{path}:{number}"
+        key, separator, value = line.rstrip(" ").partition(": ")
+        if not separator or key not in SKILL_FIELDS:
+            fail(where, "frontmatter allows only `name` and `description`")
+            return None
+        if key in meta:
+            fail(where, f"duplicate frontmatter field `{key}`")
+            return None
+        if not value.startswith('"') or not value.endswith('"'):
+            fail(where, f"`{key}` must be a double-quoted string")
+            return None
+        try:
+            meta[key] = json.loads(value)
+        except json.JSONDecodeError:
+            fail(where, f"`{key}` must be a valid double-quoted string")
+            return None
     return meta
 
 
@@ -82,8 +96,8 @@ def check_skills():
                 path, f"`name: {meta.get('name')}` must equal the folder name `{name}`"
             )
         description = meta.get("description", "")
-        if not description:
-            fail(path, "`description` is missing")
+        if not description.strip():
+            fail(path, "`description` is missing or empty")
         elif len(description) > 1024:
             fail(
                 path,

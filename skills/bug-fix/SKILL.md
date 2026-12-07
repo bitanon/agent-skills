@@ -1,6 +1,6 @@
 ---
-name: bug-fix
-description: Fix a bug the proven way: minimal repro, expected value from an outside source, a regression test that fails before and passes after, root-cause fix, the same bug hunted in sibling code, every platform checked. Use for any reported or found bug, wrong output, crash or failing test.
+name: "bug-fix"
+description: "Fix a bug the proven way: minimal repro, expected value from an outside source, a regression test that fails before and passes after, root-cause fix, the same bug hunted in sibling code, every platform checked. Use for any reported or found bug, wrong output, crash or failing test."
 ---
 
 # Bug fix

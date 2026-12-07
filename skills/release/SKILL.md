@@ -1,7 +1,6 @@
 ---
-name: release
-description: Release a Dart package to pub.dev through its tag-driven CI: upstream check, version, CHANGELOG, Version X.Y.Z commit, tag, CI watch, pub.dev check, then the bumps in dependent packages. Use ONLY when the owner explicitly asks to release, publish, ship, cut a version, or tag.
-argument-hint: "[X.Y.Z | patch | minor | major]"
+name: "release"
+description: "Release a Dart package to pub.dev through its tag-driven CI: upstream check, version, CHANGELOG, Version X.Y.Z commit, tag, CI watch, pub.dev check, then the bumps in dependent packages. Use ONLY when the owner explicitly asks to release, publish, ship, cut a version, or tag."
 ---
 
 # Release: tag-driven publish to pub.dev
@@ -45,8 +44,8 @@ upstream and downstream.
    unreleased upstream change, the upstream package releases first (its own
    release run), then bump its constraint here and `dart pub get`. Confirm
    with the owner before touching a sibling repository.
-1. **Preflight** (the `preflight` skill with the `release` argument,
-   including the publish dry run). Everything green.
+1. **Preflight.** Follow the `preflight` skill, including its publish dry
+   run. Every applicable gate must pass.
 2. **Propose the version.** Read what changed since the last tag:
    ```sh
    last=$(git describe --tags --abbrev=0)

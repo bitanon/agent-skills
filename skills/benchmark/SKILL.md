@@ -1,7 +1,6 @@
 ---
-name: benchmark
-description: Benchmarks for a Dart package on microbench. Add one (a benchmark/<name>.dart file plus its group in the suite that writes BENCHMARK.md), measure a performance change before and after on the same machine with identical output, or regenerate BENCHMARK.md on a reference machine. Use for a new algorithm or competing package, "add benchmarks", any speed-motivated change, "is this faster?", or refreshing benchmark tables.
-argument-hint: "add <name> [competing package] | <name> [baseline-git-ref]"
+name: "benchmark"
+description: "Add microbench benchmarks for Dart algorithms or competing packages, measure performance before and after a change while verifying identical output, or regenerate BENCHMARK.md on a reference machine."
 ---
 
 # Benchmark: add one, or measure a change

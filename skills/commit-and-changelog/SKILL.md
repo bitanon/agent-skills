@@ -1,6 +1,6 @@
 ---
-name: commit-and-changelog
-description: Finish a change for the owner: split the diff into logical commits, write the CHANGELOG entry under `# _next_` in the repository's style, and propose each commit title. Use when a change is done, before "commit this", or when asked for a commit message or CHANGELOG entry.
+name: "commit-and-changelog"
+description: "Finish a change for the owner: split the diff into logical commits, write the CHANGELOG entry under `# _next_` in the repository's style, and propose each commit title. Use when a change is done, before \"commit this\", or when asked for a commit message or CHANGELOG entry."
 ---
 
 # Commit and CHANGELOG
@@ -48,8 +48,8 @@ no entry there.
 
    No entry for tests (`test/`, `test_integration/`), tooling (`tool/`,
    `scripts/`), CI, internal refactors with identical behavior, agent
-   files (`AGENTS.md`, `CLAUDE.md`, `.claude/`), benchmark sources and
-   results, or a dev-dependency bump, unless the notes say otherwise.
+   instructions and configuration, benchmark sources and results, or a
+   dev-dependency bump, unless the notes say otherwise.
 4. **Write the entry** under `# _next_`. Every repository uses the same
    shape, so the CHANGELOGs read alike:
    ```markdown
