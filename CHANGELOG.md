@@ -1,4 +1,4 @@
-# _next_
+# 0.3.0
 
 The Claude Code plugin is now called `bitanon`.
 
