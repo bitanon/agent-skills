@@ -1,4 +1,4 @@
-# _next_
+# 0.4.0
 
 One `testing` skill now covers writing tests, running them everywhere and closing coverage.
 
