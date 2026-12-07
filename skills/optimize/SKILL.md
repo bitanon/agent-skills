@@ -155,7 +155,7 @@ the lesson.
 | Operation | Use | Measured |
 |---|---|---|
 | Copy `Uint8List` -> `Uint8List` | `setRange` | 3.7-9.8x faster than a loop |
-| Copy from a plain `List<int>` | a loop | `setRange` lost 16-25% |
+| Copy from a plain `List<int>` | a loop | `setRange` lost 16-25%; `Uint8List.fromList` was 1.7-1.9x slower from 16 B to 1 MB, for growable, fixed and `codeUnits` lists |
 | Fill a new `Uint8List` | nothing (it is zeroed); otherwise a loop | a loop beat `fillRange` by ~15% |
 | Reverse bytes | a loop | `setRange(0, n, input.reversed)` 26-42x slower |
 | Collect chunks into bytes | a growing `Uint8List` or `BytesBuilder` | 17-25x faster than `List<int>.addAll` then `Uint8List.fromList` |

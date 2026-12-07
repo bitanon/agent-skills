@@ -7,6 +7,9 @@ The `testing` skill gives every repository the same test layout.
     `platform/`, `regression/`, `fixtures/`), group names, and where long
     vector tables go (`test/fixtures/<feature>_vectors.dart`). Repository
     notes now say only which folders they use and what goes in each.
+- 📝 **Documentation**
+  - `optimize` records that `Uint8List.fromList` copies a plain `List<int>`
+    1.7-1.9x slower than a loop at every size.
 
 # 0.4.0
 
