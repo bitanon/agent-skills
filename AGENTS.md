@@ -34,8 +34,9 @@ Run `python scripts/check.py` after every change; it must print `OK`.
    README table.
 2. Add a bullet under `# _next_` in `CHANGELOG.md`.
 3. To release, rename `# _next_` to the new version and set the same
-   `version` in `.claude-plugin/plugin.json`. Claude Code keeps its cached
-   copy until the version changes.
+   `version` in `.claude-plugin/plugin.json` in the same commit. After
+   checks pass on `main`, GitHub Actions tags that commit as `vX.Y.Z`.
+   Claude Code keeps its cached copy until the version changes.
 
 Never commit or push unless the owner asks in the current message. Ask
 before adding, removing or renaming a skill.
