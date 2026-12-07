@@ -19,7 +19,7 @@ and other agents can use the same Markdown files.
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | [`preflight`](skills/preflight/SKILL.md)                       | Run every applicable CI gate locally and report the results in one table.                                    |
 | [`bug-fix`](skills/bug-fix/SKILL.md)                           | Build a minimal reproduction and a regression test, fix the root cause, and check related code paths.        |
-| [`prove-correctness`](skills/prove-correctness/SKILL.md)       | Check an implementation with cited vectors, differential tests, platform coverage, and mutation spot-checks. |
+| [`testing`](skills/testing/SKILL.md)                           | Write tests with outside expected values, run them on every platform, close coverage, and prove new algorithms. |
 | [`integration`](skills/integration/SKILL.md)                   | Exercise public API changes from the `test_integration/` consumer app and check API coverage.                |
 | [`benchmark`](skills/benchmark/SKILL.md)                       | Add benchmarks, compare before and after with identical output, or regenerate `BENCHMARK.md`.                |
 | [`optimize`](skills/optimize/SKILL.md)                         | Improve hot paths using measured Dart techniques and verify that output stays identical.                     |

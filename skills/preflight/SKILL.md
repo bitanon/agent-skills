@@ -45,7 +45,8 @@ commands, add gates, and win where they disagree with this file.
   `lib/`, or a store through a typed-data view on wasm, which does not
   truncate. Fix the code; tag a test VM-only only when it genuinely is.
 - **coverage:** `lib/` stays at 100% line coverage. `check_coverage.dart`
-  lists every uncovered line; add tests until it exits 0.
+  lists every uncovered line; close each one as the `testing` skill
+  describes.
 - **Never "fix" a failure** with `// ignore:`, a skipped test, a changed
   expected value, a loosened `expect`, or a raised SDK constraint. Report it.
 - **A tool is missing** (Node.js, Chrome, a global package): report the gate

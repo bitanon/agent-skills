@@ -409,7 +409,8 @@ so a VM test can run both paths and coverage stays at 100%.
 - **Run node and wasm for shared and web code:** `dart test -p node`, then
   `dart test -P wasm` in its own command. A vector test tagged `vm-only`
   makes node green by skipping; run vectors everywhere.
-- **Coverage stays at 100%,** with no ignore comments.
+- **Coverage stays at 100%** (the `testing` skill); never an ignore comment
+  for a path a test can reach.
 - **Windows:** `dart` is a `.bat` shim, so `cmd` mangles `^`, `!` and `>` in
   `--name` regexes. Use plain alternations of substrings.
 

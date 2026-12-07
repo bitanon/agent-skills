@@ -1,3 +1,20 @@
+# _next_
+
+One `testing` skill now covers writing tests, running them everywhere and closing coverage.
+
+- 💥 **Breaking Changes**
+  - `prove-correctness` is folded into the new `testing` skill: use
+    `/bitanon:testing`, whose last section, "Proving a new algorithm or
+    audit", keeps the two references, mutation checks and evidence table.
+    Repositories rename `.claude/prove-correctness-notes.md` to
+    `.claude/testing-notes.md`.
+- ✨ **New**
+  - Add the `testing` skill: test-writing rules, the full suite on the VM,
+    node and wasm, and closing each uncovered line by its cause.
+- 🐛 **Fixes**
+  - `bug-fix`, `preflight` and `optimize` point to `testing` for how to
+    write tests and close coverage.
+
 # 0.3.0
 
 The Claude Code plugin is now called `bitanon`.

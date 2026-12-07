@@ -41,8 +41,9 @@ regression tests go, which references to trust, and its known traps.
 2. **Find the expected value** from an outside source and cite it. If the
    sources disagree, or the code follows the spec and the report does not,
    stop and ask, with the evidence.
-3. **Write the regression test,** named for the failing value, with the
-   citation next to the expected value. Put it where the notes say.
+3. **Write the regression test** as the `testing` skill describes: named
+   for the failing value, with the citation next to the expected value.
+   Put it where the notes say.
 4. **See it fail before the fix** in the separate copy (above). A test
    that passes on the old code does not cover the bug: make it sharper.
 5. **Find the root cause.** Say in one sentence why the code was wrong.
