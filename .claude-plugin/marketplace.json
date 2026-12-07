@@ -1,0 +1,12 @@
+{
+  "name": "bitanon",
+  "description": "Shared Claude Code skills for the bitanon Dart libraries.",
+  "owner": { "name": "Sudipto Chandra" },
+  "plugins": [
+    {
+      "name": "dart-libs",
+      "description": "Shared skills for the bitanon Dart libraries.",
+      "source": "./"
+    }
+  ]
+}
