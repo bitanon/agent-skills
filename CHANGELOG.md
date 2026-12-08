@@ -1,4 +1,4 @@
-# _next_
+# 0.5.0
 
 The `testing` skill gives every repository the same test layout, and
 `optimize` gains this round's measured tricks.
