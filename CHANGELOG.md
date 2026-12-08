@@ -1,4 +1,6 @@
-# _next_
+# 0.5.1
+
+The release skill describes how a release reuses a passed push run.
 
 - 📝 **Documentation**
   - `release`: the release workflow skips the test matrix a push run
