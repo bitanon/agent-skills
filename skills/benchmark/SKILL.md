@@ -143,9 +143,9 @@ produce numbers that lie.
   JIT numbers can differ a lot. Never compare a JIT run with a native one.
   JIT runs are fine for ranking ideas while iterating.
 - **Let microbench compare.** It alternates the rows of a table in rounds,
-  and with `--baseline` it tests every cell for a significant change. Still
-  run each side at least twice and check the runs agree within a few
-  percent.
+  and with `--baseline` it tests every cell for a significant change. For
+  close calls, measure each side once with `--full`, which pools 3
+  processes (`--processes=N` for more), instead of repeating runs by hand.
 
 ### B1. Pick the file
 

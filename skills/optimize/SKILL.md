@@ -33,9 +33,9 @@ the lesson.
    that feeds several list types to a loop, or reads tables from lazy
    globals, measures interface calls instead.
 4. **Confirm in the real build**, before and after, with the baseline in a
-   `git worktree` (never `git stash`): the whole program, alternating the two
-   builds, at least twice. Whole-program AOT inlines and types differently
-   from a prototype.
+   `git worktree` (never `git stash`): the whole program, each build measured
+   once over pooled processes (microbench's `--full` or `--processes=N`).
+   Whole-program AOT inlines and types differently from a prototype.
 5. **Prove identical output** (section 16), then run the repo's gates.
 
 ## 2. What things cost on the VM
@@ -178,6 +178,11 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   callers' list classes and every `[]` is an interface call. A slicing-by-8
   checksum loop ran 2.9 Gbps without `prefer-inline`, slower than the byte
   loop it replaced; with it, 9.1-10.5.
+- **So must every wrapper around such a loop.** A public byte-to-words
+  function that copies through an inlined byte-copy helper lost its
+  `prefer-inline`: `List<int>` input got 2.6-4.4x slower at every size,
+  because its one copy now saw every caller's list class. Thin entry points
+  with a constant flag lose too: 10-23% without the pragma.
 - **Constant arguments specialize, if the function inlines.** One routine
   taking a value that one caller passes as `0` ties two hand-written copies
   once inlined (4% slower without the pragma). Divisions by a constant
@@ -260,6 +265,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - **Let the compiler prove indices in range.** Touching the last element
   once before the loop (`w[63]`) and bounding the loop so `i + 7` is in range
   removed bounds checks: +4%.
+- **Where it cannot, `@pragma('vm:unsafe:no-bounds-checks')`** removes
+  them from a function: a decode loop whose reads advance by a variable
+  step got 9-49% faster at every size and input mix. Use it only with a
+  proof, in a comment, that every index is in range: a wrong index then
+  corrupts memory instead of throwing. Put it on the loop's function and
+  on each caller it inlines into; dart2js and dart2wasm ignore it.
+  `vm:align-loops` changed nothing.
 - **Keep sentinels out of the fast path.** Nest the whole fast path inside
   `if (ok)` instead of setting a sentinel and testing it later: a combined
   check that ranked +20% in a prototype lost 3% that way, and won 5% nested.
@@ -272,6 +284,18 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   branch per bit read 198 Mbps; a 4-bit table (16 entries), 3x faster. A
   masked, constant-time bit loop (`t ^= h[i] & -bit`) was 1.4x but lost at
   tiny inputs. Which one ships is a security decision for the maintainer.
+- **Branches that are almost never taken cost almost nothing.** So:
+  - Folding rare cases into a neighbour's range check simplifies the code
+    but did not speed it up: a decode loop went from 6 branches to 4 with
+    identical output, within ±3% at every size.
+  - Accumulating error bits over a run (`bad |= ...`), testing once and
+    re-running the run exactly on error, was 10-15% slower than one
+    predicted `break` per item: the extra ALU work cost more.
+  - Non-short-circuit checks (`|` of booleans) won on one input mix and
+    lost on another.
+- **An inner loop per kind of item trades one input for another.** Staying
+  in a loop while the next item is of the same kind won 10-17% on uniform
+  input and lost 5-13% on input that changes kind every item.
 
 ## 12. Tables and constants
 
@@ -286,17 +310,23 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 
 ## 13. Strings and BigInt
 
-- **`String.fromCharCodes` is fast only from a `Uint8List`** (a native
-  copy). From a `Uint16List` or a plain `List<int>` the SDK first scans every
-  unit through a generic loop (2.2-4.4 ns per unit); `Int16List`,
-  `Uint32List` and `Int32List` take the `Iterable` path (15 ns per unit).
-  Output that is always ASCII belongs in a `Uint8List`, and one
-  preallocated typed list plus one `fromCharCodes` beats
-  `StringBuffer.writeCharCode` per character (2-2.5x).
+- **`String.fromCharCodes` is fast only from a `Uint8List`:** a plain copy,
+  ~0.05 ns per unit. From a `Uint16List` or a plain `List<int>` the SDK
+  first scans every unit through a generic loop (2.2-4.8 ns per unit, plus
+  ~100 ns per call from a `Uint16List`); `Int16List`, `Uint32List` and
+  `Int32List` take the `Iterable` path (15 ns per unit). So:
+  - Keep output whose units fit in 0..0xFF (ASCII, Latin-1) in a
+    `Uint8List`. A decoder that writes bytes while every unit fits, and
+    copies to a `Uint16List` on the first wider one, was 4x faster on
+    Latin-1 text.
+  - One preallocated typed list plus one `fromCharCodes` beats
+    `StringBuffer.writeCharCode` per character (2-2.5x).
 - **An SDK routine with a native fast path may not be beatable.**
-  `dart:convert`'s UTF-8 decoder scans natively and builds its strings
-  privately; time it first, and stop if the parts you cannot replace already
-  reach its total.
+  `dart:convert` builds its strings privately, without that scan: its
+  `utf8.decode` beat a faster decoding loop on short input (below
+  ~100-250 bytes). Time it first; stop if the parts you cannot replace
+  already reach its total, or delegate the sizes where it wins (re-running
+  your own code on its `FormatException` if your messages differ).
 - **`BigInt` is slow where you don't expect it:** `toRadixString(16)` costs
   ~45 ns per byte. To get bytes out, split the value in halves
   (`toUnsigned`, `>>`) down to ~96-byte leaves, then peel 48 bits a step
@@ -312,7 +342,10 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   path can serve every platform. Past 2^32 use `x * 2^s`, not `x << s`.
 - **Bitwise results are unsigned:** `-1 | x` is 4294967295, so a `>= 0`
   test on a bitwise result passes bad values on node while the VM catches
-  them. Test the bit: `(v & 0x80000000) == 0`.
+  them. Test the bit: `(v & 0x80000000) == 0`. Never fold a range check
+  into a shift of a value that may be negative: `(x - 0xC0) << 6` is
+  negative on the VM and huge on node. Subtracting after the bitwise
+  operations is safe: `(... | ...) - 0x10000` stays signed everywhere.
 - **Range checks by OR miss high bits:** `(x0 | x1) & ~0x7F` passes an
   element of 2^32 + 0x30. Guard with a check the VM folds away,
   `(!_web || x0 * x0 + x1 * x1 < bound)`.
@@ -341,16 +374,28 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - Its numbers swing with code shape: a scan ranked opposite in a prototype
   and in the library, and moving a dispatch from `=>` into an early `if` cost
   36% on short input. Trust only end-to-end A/B runs of the public API.
-  A 64-bit scan won 8-15% from 1 KB and lost 17% at 64 bytes, so it starts
-  at 256 bytes there.
+  A 64-bit scan won 8-15% from 1 KB and lost 17% at 64 bytes: gate such a
+  path on the input length.
 - Stores through views do not truncate (section 10).
 
-**Selecting code per platform:** `identical(1, 1.0)` is a constant every
-compiler folds, true only on dart2js, so `_web ? exact : fast` costs nothing
-on the VM. dart2wasm has neither `dart.library.io` nor `dart.library.ffi`.
-When a web path is more than a line, put it in its own file (a
-`_64bit`/`_32bit` twin, or a conditional import keyed on `dart.library.io`)
-so a VM test can run both paths and coverage stays at 100%.
+**Selecting code per platform:**
+
+- `identical(1, 1.0)` is a constant every compiler folds, true only on
+  dart2js, so `_web ? exact : fast` costs nothing on the VM.
+- When a web path is more than a line, put it in its own file (a
+  `_64bit`/`_32bit` twin chosen by a conditional import) so a VM test can
+  run both paths and coverage stays at 100%. dart2wasm has neither
+  `dart.library.io` nor `dart.library.ffi`; `dart.library.js_interop` is
+  true on dart2js and dart2wasm, and `dart.library.js` is deprecated.
+- **The analyzer and dartdoc read only the default file** of a conditional
+  import or export. When the files differ in API, make the full one the
+  default: `export 'x.dart' if (dart.library.js_interop) 'x_js.dart';`.
+  `x_stub.dart if (dart.library.io) 'x.dart'` hides the API from editors
+  and docs.
+- **A VM-only API** (one using `Uint64List`, which dart2js lacks) gets an
+  empty stub on the web, and its tests a separate file with
+  `@TestOn('vm')`: dart2js rejects a file that names the missing type even
+  when a test is skipped.
 
 ## 15. Benchmarking traps
 
@@ -367,13 +412,17 @@ so a VM test can run both paths and coverage stays at 100%.
 - **A small exe can invert a short-input result:** 6% slower alone, 5%
   faster in the full suite. Decide short inputs in the full program.
 - **A program shifts ~10% when variants are added** (code layout, type flow):
-  compare within one program, alternate the order, run at least twice.
+  compare within one program, alternate the order, and pool several
+  processes.
 - **Measure the harness:** an empty closure costs ~3 ns; consume results
   cheaply (`.length`), not with an expensive sink (one made a decode read
   15x slower).
 - **Constant inputs hide data-dependent branches:** repeating one 1 KB
   message let the branch predictor learn a multiply's 8K-branch pattern,
   reading 306 Mbps instead of the 194 that 16 rotating messages gave.
+  Input that cycles its kinds in a fixed order (1-, 2-, 3- and 4-byte
+  characters in turn) is the same trap: also time realistic mixes, since a
+  change can win on one and lose on another.
 - **Build inputs lazily:** 2.7 GB of inputs built up front made GC charge
   the libraries that allocate (8.9 vs 19.7 Gbps).
 - **Make every row return comparable output and run with `--verify`:** it
@@ -400,6 +449,14 @@ so a VM test can run both paths and coverage stays at 100%.
   diff. Check the hashes are diverse (an all-errors dump is trivially
   equal), and build once without the out-of-range inputs to tell a real bug
   from a change on invalid input.
+- **Prove a loop body exhaustively through a step function.** When the
+  body decides from a few bytes, copy one step of the old and the new body
+  into pure functions (`int step(x, c1, c2, c3)` returning the value and
+  length, or -1) and compare them over every input that matters: 2^28
+  steps took seconds compiled to native. Compile the same check with
+  `dart compile js` and run it on node too: it caught a shift that passed
+  every input on the VM. Then fuzz the whole routines against each other
+  for the glue.
 - **Cover every new path:** list types, byte offsets 0-7 for word reads,
   lengths on both sides of every threshold. A rare branch (a carry, a
   partial block, a fix-up) needs a fixed input: find one by brute force with

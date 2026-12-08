@@ -1,6 +1,7 @@
 # _next_
 
-The `testing` skill gives every repository the same test layout.
+The `testing` skill gives every repository the same test layout, and
+`optimize` gains this round's measured tricks.
 
 - ✨ **New**
   - `testing` describes the shared `test/` layout (`core/`, `compare/`,
@@ -8,8 +9,23 @@ The `testing` skill gives every repository the same test layout.
     vector tables go (`test/fixtures/<feature>_vectors.dart`). Repository
     notes now say only which folders they use and what goes in each.
 - 📝 **Documentation**
-  - `optimize` records that `Uint8List.fromList` copies a plain `List<int>`
-    1.7-1.9x slower than a loop at every size.
+  - `benchmark` and `optimize` measure each side of an A/B once over
+    pooled processes (`--full` or `--processes=N`) instead of repeating
+    runs.
+  - `optimize` adds measured tricks and traps:
+    - `vm:unsafe:no-bounds-checks` (+9-49% in a decode loop) and the
+      in-range proof it needs;
+    - a wrapper around an inlined, type-branched loop must inline too
+      (2.6-4.4x slower without);
+    - `Uint8List.fromList` copies a plain `List<int>` 1.7-1.9x slower than
+      a loop;
+    - what `String.fromCharCodes` costs per list type;
+    - rarely taken branches cost almost nothing, so folding or
+      accumulating checks does not pay;
+    - dart2js's unsigned shifts, and which file of a conditional import
+      the analyzer reads;
+    - realistic input mixes, and exhaustive step-function proofs on the
+      VM and node.
 
 # 0.4.0
 
