@@ -1,3 +1,10 @@
+# _next_
+
+- 📝 **Documentation**
+  - `release`: the release workflow skips the test matrix a push run
+    already passed on the tagged commit, and runs only the beta SDK and
+    `pana`.
+
 # 0.5.0
 
 The `testing` skill gives every repository the same test layout, and
