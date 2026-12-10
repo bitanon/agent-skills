@@ -1,11 +1,15 @@
-# _next_
+# 0.6.0
+
+A second plugin, `bitanon-brand`, draws the brand kit of any Bitanon
+product.
 
 - ✨ **New**
   - The `bitanon-brand` plugin, with the `brand-assets` skill: the Bitanon
     brand identity and the scripts that draw a product's icons, logos,
     banners and store images from its `brand/brand.json`.
-  - `scripts/check.py` checks every plugin under `plugins/`, and that all
-    plugins share one version.
+  - `scripts/check.py` checks every plugin under `plugins/`, that all
+    plugins share one version, and that each marketplace entry names a
+    plugin.
 
 # 0.5.1
 
