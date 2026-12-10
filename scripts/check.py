@@ -21,7 +21,7 @@ FORBIDDEN = {
     re.compile(r"\$\{CLAUDE_"): "tool-specific variable `${CLAUDE_...}`",
     re.compile(r"[A-Za-z]:\\"): "absolute Windows path",
     re.compile(r"(^|[\s`(])/(Users|home)/"): "absolute home path",
-    re.compile(r"\bbitanon:"): "plugin-qualified skill name; use the bare name",
+    re.compile(r"\bbitanon(-[a-z0-9]+)*:"): "plugin-qualified skill name; use the bare name",
 }
 
 
@@ -66,16 +66,34 @@ def frontmatter(path, text):
     return meta
 
 
+def plugin_roots():
+    """The root plugin, then each plugin under plugins/, as folder paths."""
+    extra = sorted(p for p in Path("plugins").glob("*") if p.is_dir())
+    return [Path(".")] + extra
+
+
 def check_skills():
-    """Check every skills/<name>/SKILL.md and return the skill names."""
-    root = Path("skills")
-    if not root.is_dir():
-        fail("skills/", "missing")
-        return []
+    """Check every SKILL.md of every plugin and return the skill names."""
+    names = []
+    for plugin in plugin_roots():
+        root = plugin / "skills"
+        if not root.is_dir():
+            fail(f"{root.as_posix()}/", "missing")
+            continue
+        names += check_plugin_skills(root)
+    if not names:
+        fail("skills/", "no skills found")
+    if len(names) != len(set(names)):
+        fail("skills/", "two plugins have a skill with the same name")
+    return names
+
+
+def check_plugin_skills(root):
+    """Check each <root>/<name>/SKILL.md and return the skill names."""
     names = []
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
         name = folder.name
-        path = f"skills/{name}/SKILL.md"
+        path = f"{root.as_posix()}/{name}/SKILL.md"
         file = folder / "SKILL.md"
         if not file.is_file():
             fail(path, "missing")
@@ -107,40 +125,57 @@ def check_skills():
             for pattern, what in FORBIDDEN.items():
                 if pattern.search(line):
                     fail(f"{path}:{number}", what)
-    if not names:
-        fail("skills/", "no skills found")
     return names
 
 
 def check_manifests():
-    """Check the plugin manifest and the marketplace entry for it."""
-    plugin = read_json(".claude-plugin/plugin.json")
+    """Check every plugin manifest and its marketplace entry. All plugins
+    share one version, released together. Returns that version."""
     marketplace = read_json(".claude-plugin/marketplace.json")
-    if plugin is None:
-        return None
-    path = ".claude-plugin/plugin.json"
-    if not NAME.match(str(plugin.get("name", ""))):
-        fail(path, "`name` must be lowercase words joined by `-`")
-    if not SEMVER.match(str(plugin.get("version", ""))):
-        fail(path, "`version` must be X.Y.Z")
-    if not plugin.get("description"):
-        fail(path, "`description` is missing")
-    if marketplace is not None:
-        path = ".claude-plugin/marketplace.json"
-        entries = [
-            p
-            for p in marketplace.get("plugins", [])
-            if p.get("name") == plugin.get("name")
-        ]
-        if not entries:
-            fail(path, f"does not list the plugin `{plugin.get('name')}`")
-        elif entries[0].get("source") != "./":
-            fail(path, "the plugin `source` must be `./`")
-    return plugin.get("version")
+    entries = (marketplace or {}).get("plugins", [])
+    names = [p.get("name") for p in entries]
+    listed = dict(zip(names, entries))
+    for name in sorted({n for n in names if names.count(n) > 1}, key=str):
+        fail(".claude-plugin/marketplace.json", f"lists `{name}` more than once")
+    versions = {}
+    found = set()
+    for root in plugin_roots():
+        path = (root / ".claude-plugin/plugin.json").as_posix()
+        plugin = read_json(path)
+        if plugin is None:
+            continue
+        name = str(plugin.get("name", ""))
+        if not NAME.match(name):
+            fail(path, "`name` must be lowercase words joined by `-`")
+        if not SEMVER.match(str(plugin.get("version", ""))):
+            fail(path, "`version` must be X.Y.Z")
+        if not plugin.get("description"):
+            fail(path, "`description` is missing")
+        versions[path] = plugin.get("version")
+        found.add(name)
+        if marketplace is None:
+            continue
+        source = "./" if root == Path(".") else f"./{root.as_posix()}"
+        if name not in listed:
+            fail(".claude-plugin/marketplace.json", f"does not list the plugin `{name}`")
+        elif listed[name].get("source") != source:
+            fail(
+                ".claude-plugin/marketplace.json",
+                f"the plugin `{name}` needs `source` `{source}`",
+            )
+    for name in sorted(set(listed) - found, key=str):
+        fail(
+            ".claude-plugin/marketplace.json",
+            f"lists `{name}`, which no plugin.json names",
+        )
+    if len(set(versions.values())) > 1:
+        fail(".claude-plugin/", f"plugins differ in version: {versions}")
+    return versions.get(".claude-plugin/plugin.json")
 
 
 def check_readme(skills):
-    """The README's skill table lists exactly the skills in skills/."""
+    """The README's skill tables list exactly the skills in skills/ and
+    plugins/*/skills/."""
     try:
         text = Path("README.md").read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -153,7 +188,8 @@ def check_readme(skills):
     for row in sorted(rows - set(skills)):
         fail(
             "README.md",
-            f"skill table lists `{row}`, which has no skills/{row}/SKILL.md",
+            f"skill table lists `{row}`, which has no SKILL.md in skills/ "
+            "or plugins/*/skills/",
         )
 
 

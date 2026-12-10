@@ -1,12 +1,17 @@
 {
   "name": "bitanon",
-  "description": "Shared Claude Code skills for the bitanon Dart libraries.",
+  "description": "Shared Claude Code skills for Bitanon projects.",
   "owner": { "name": "Sudipto Chandra" },
   "plugins": [
     {
       "name": "bitanon",
       "description": "Shared skills for the bitanon Dart libraries.",
       "source": "./"
+    },
+    {
+      "name": "bitanon-brand",
+      "description": "The Bitanon brand kit, for any Bitanon product.",
+      "source": "./plugins/brand"
     }
   ]
 }

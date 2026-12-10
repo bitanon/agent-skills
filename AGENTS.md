@@ -1,13 +1,15 @@
 # AGENTS.md
 
-This repository holds the AI-agent skills shared by the bitanon libraries.
-Every library that uses a skill reads it from here, so an edit here reaches
+This repository holds the AI-agent skills shared by Bitanon projects.
+Every project that uses a skill reads it from here, so an edit here reaches
 all of them.
 
 ```text
-skills/<name>/SKILL.md   one skill: frontmatter + Markdown body
-.claude-plugin/          Claude Code plugin and marketplace manifests
-CHANGELOG.md             one section per plugin version
+skills/<name>/SKILL.md      one skill of the `bitanon` plugin (the libraries)
+plugins/<plugin>/           another plugin: .claude-plugin/ and skills/
+  skills/<name>/scripts/    scripts a skill runs, beside its SKILL.md
+.claude-plugin/             plugin manifest and the marketplace of all plugins
+CHANGELOG.md                one section per version, shared by all plugins
 ```
 
 Run `python scripts/check.py` after every change; it must print `OK`.
@@ -30,11 +32,12 @@ Run `python scripts/check.py` after every change; it must print `OK`.
 
 ## Changing a skill
 
-1. Edit `skills/<name>/SKILL.md`. For a new skill, also add a row to the
-   README table.
+1. Edit the skill's `SKILL.md`. For a new skill, also add a row to the
+   README table. A new plugin needs its `.claude-plugin/plugin.json` and an
+   entry in `.claude-plugin/marketplace.json`.
 2. Add a bullet under `# _next_` in `CHANGELOG.md`.
 3. To release, rename `# _next_` to the new version and set the same
-   `version` in `.claude-plugin/plugin.json` in the same commit. After
+   `version` in every `plugin.json` in the same commit. After
    checks pass on `main`, GitHub Actions tags that commit as `vX.Y.Z`.
    Claude Code keeps its cached copy until the version changes.
 

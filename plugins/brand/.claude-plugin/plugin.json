@@ -1,0 +1,17 @@
+{
+  "name": "bitanon-brand",
+  "displayName": "Bitanon brand",
+  "description": "The Bitanon brand kit: draw and check the icons, logos, banners and store images of any Bitanon product.",
+  "version": "0.5.1",
+  "author": {
+    "name": "Sudipto Chandra"
+  },
+  "homepage": "https://github.com/bitanon/agent-skills",
+  "repository": "https://github.com/bitanon/agent-skills",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "brand",
+    "icons",
+    "skills"
+  ]
+}

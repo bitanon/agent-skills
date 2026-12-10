@@ -1,3 +1,12 @@
+# _next_
+
+- ✨ **New**
+  - The `bitanon-brand` plugin, with the `brand-assets` skill: the Bitanon
+    brand identity and the scripts that draw a product's icons, logos,
+    banners and store images from its `brand/brand.json`.
+  - `scripts/check.py` checks every plugin under `plugins/`, and that all
+    plugins share one version.
+
 # 0.5.1
 
 The release skill describes how a release reuses a passed push run.
