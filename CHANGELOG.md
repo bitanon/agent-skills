@@ -1,4 +1,7 @@
-# _next_
+# 0.6.1
+
+The brand-assets skill frames store screenshots, and the testing skill
+checks each throw by its text.
 
 - ✨ **New**
   - `brand-assets`: a `screenshots` output frames a product's captures of

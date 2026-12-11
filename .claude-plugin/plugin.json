@@ -2,7 +2,7 @@
   "name": "bitanon",
   "displayName": "Bitanon Dart libraries",
   "description": "Shared skills for the bitanon Dart libraries (convertlib, hashlib, cipherlib, microbench).",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": { "name": "Sudipto Chandra" },
   "homepage": "https://github.com/bitanon/agent-skills",
   "repository": "https://github.com/bitanon/agent-skills",
