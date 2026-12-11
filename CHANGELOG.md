@@ -6,6 +6,11 @@
     in the shapes Google Play asks for. `--only` builds just the groups it
     names.
 
+- 📝 **Documentation**
+  - `testing`: a throw is checked by its type and its text, with one
+    `throwsWith<T>(message)` matcher in `test/utils.dart`; a bare
+    `throwsFormatException` passes when an earlier check throws first.
+
 # 0.6.0
 
 A second plugin, `bitanon-brand`, draws the brand kit of any Bitanon

@@ -28,6 +28,25 @@ lives, and its traps.
 - **Don't change a test to make it pass.** A test that disagrees with a
   cited source is a finding: report it and ask. Never loosen an `expect`,
   change an expected value, or skip a test to get green.
+- **A throw is checked by its type and its text.** A bare
+  `throwsFormatException` or `throwsArgumentError` also passes when an
+  earlier check throws the same type, so the check under test may never
+  run. Match the whole `'$e'` with the shared matcher in `test/utils.dart`:
+  ```dart
+  /// Matches a call that throws a [T] whose `toString()` matches [message].
+  Matcher throwsWith<T>(Object message) =>
+      throwsA(isA<T>().having((e) => '$e', 'toString()', message));
+  ```
+  ```dart
+  expect(() => fromHex('0g'),
+      throwsWith<FormatException>('FormatException: Invalid character 103 at 1'));
+  ```
+  In a table of bad inputs, each row carries its own expected text. Pass a
+  matcher instead of a string only for text that is not known in advance:
+  text the platform writes, which differs between the VM and the web
+  (`startsWith(...)`), or a fuzz rejection (a pattern of the messages the
+  code writes). A reference package's rejection is checked by type alone:
+  its text is not ours.
 
 ## Lay out the tests
 
@@ -45,7 +64,8 @@ test/
                         web version against the VM's, web-only behavior
   regression/           bugs that cut across features
   fixtures/             long vector tables, <feature>_vectors.dart
-  utils.dart            shared helpers (random inputs, input-type checks)
+  utils.dart            shared helpers (random inputs, input-type checks,
+                        the throwsWith matcher)
 ```
 
 - **Groups** are named after the feature, then what they check:
