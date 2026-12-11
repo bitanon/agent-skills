@@ -1,7 +1,7 @@
 """Builds a project's Bitanon brand kit: the SVG masters in source/, then
 every PNG and ICO from them.
 
-    python build.py BRAND_DIR [--out DIR]
+    python build.py BRAND_DIR [--out DIR] [--only GROUP ...]
 
 BRAND_DIR holds brand.json:
 
@@ -9,12 +9,14 @@ BRAND_DIR holds brand.json:
       "product": "Authenticator",
       "tagline": "One sentence.",
       "fonts": "../assets/fonts",
-      "outputs": ["logo", "stores", "banners", "flutter"]
+      "outputs": ["logo", "stores", "banners", "flutter", "screenshots"]
     }
 
 "fonts" is the folder with Geist-Regular, Geist-Medium and Geist-SemiBold
-(.ttf), relative to BRAND_DIR. "outputs" picks the groups in OUTPUTS. The
-files go to BRAND_DIR, or to DIR with --out.
+(.ttf), relative to BRAND_DIR. "outputs" picks the groups in OUTPUTS, and
+"screenshots", which frames the captures brand.json lists (screenshots.py).
+The files go to BRAND_DIR, or to DIR with --out. --only builds just the
+groups it names.
 
 Needs Python 3.10 or later, Pillow, and Microsoft Edge or Google Chrome to
 render the SVGs. Set BRAND_BROWSER to the path of another Chromium browser.
@@ -36,6 +38,7 @@ from PIL import Image  # noqa: E402
 
 from glyphs import Font  # noqa: E402
 from kit import Product, all_masters  # noqa: E402
+from screenshots import export_screenshots  # noqa: E402
 
 SCALE = 2
 OUT = Path(".")
@@ -216,18 +219,23 @@ def main():
     parser = argparse.ArgumentParser(description="Build a Bitanon brand kit.")
     parser.add_argument("brand_dir", type=Path, help="the folder that holds brand.json")
     parser.add_argument("--out", type=Path, help="where to write the kit; BRAND_DIR when left out")
+    parser.add_argument("--only", nargs="+", metavar="GROUP", help="build only these output groups")
     args = parser.parse_args()
     config = json.loads((args.brand_dir / "brand.json").read_text(encoding="utf-8"))
     product = Product(config["product"], config["tagline"])
     groups = config["outputs"]
-    unknown = [g for g in groups if g not in OUTPUTS]
+    known = [*OUTPUTS, "screenshots"]
+    unknown = [g for g in groups + (args.only or []) if g not in known]
     if unknown:
-        raise SystemExit(f"Unknown outputs {unknown}; choose from {list(OUTPUTS)}.")
+        raise SystemExit(f"Unknown outputs {unknown}; choose from {known}.")
+    if args.only:
+        groups = [g for g in groups if g in args.only]
     OUT = (args.out or args.brand_dir).resolve()
     fonts_dir = (args.brand_dir / config["fonts"]).resolve()
     fonts = {w: Font(fonts_dir / f"Geist-{w}.ttf") for w in ("Regular", "Medium", "SemiBold")}
     masters = all_masters(fonts, product)
-    needed = [name for name in masters if any(name in OUTPUTS[g][0] for g in groups)]
+    drawn = [g for g in groups if g in OUTPUTS]
+    needed = [name for name in masters if any(name in OUTPUTS[g][0] for g in drawn)]
     source = OUT / "source"
     source.mkdir(parents=True, exist_ok=True)
     art = {}
@@ -237,8 +245,10 @@ def main():
         path.write_text(svg, encoding="utf-8", newline="\n")
         art[name] = render(path, width, height)
         print("rendered", name)
-    for group in groups:
+    for group in drawn:
         OUTPUTS[group][1](art)
+    if "screenshots" in groups:
+        export_screenshots(config, args.brand_dir.resolve(), fonts, render, OUT)
     print("done:", OUT)
 
 

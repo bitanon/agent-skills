@@ -60,6 +60,7 @@ the files and the build command.
   `Geist-SemiBold.ttf`, relative to `brand/`. Geist is under the SIL Open
   Font License: keep its license beside the fonts.
 - `outputs`: the groups to build.
+- `screenshots`: only with the `screenshots` output, described below.
 
 Each output group writes:
 
@@ -72,6 +73,53 @@ Each output group writes:
 - `flutter`: `platforms/` with the Android adaptive and legacy icons, the
   iOS and macOS icon sets, the web icons and the Windows `.ico`, at their
   paths in a Flutter app.
+- `screenshots`: store screenshots, each capture of the app in a device
+  frame under a caption, numbered in order in its set's folder.
+
+## Store screenshots
+
+The product captures its own screens; the kit frames them. Capture the real
+app, never a mockup, with sample data and no personal details. The
+repository's notes say how its captures are made.
+
+```json
+"screenshots": {
+  "captures": "captures",
+  "sets": [
+    {
+      "folder": "play-store/screenshots/phone",
+      "size": [2160, 3840],
+      "screen": 412,
+      "corner": 34,
+      "shots": [["accounts", "Your codes, sealed\nunder one passphrase"]]
+    }
+  ]
+}
+```
+
+- `captures`: the folder of PNG captures, relative to `brand/`.
+- Each set: its output `folder`, the canvas `size`, the captures' width in
+  logical pixels (`screen`), the screen's corner radius in those pixels
+  (`corner`, 16 when left out) and its `shots`: a capture's file name and
+  its caption, with `\n` where the line breaks. Sets may share a folder.
+- Captions are short claims in the product's words, at most two lines.
+- Building them takes a few minutes: `--only screenshots` skips the rest.
+
+Each canvas must be the store's exact shape. Google Play takes PNG or JPEG
+up to 8 MB (15 MB for Android XR):
+
+| Slot           | Count   | Shape                              | Sides           |
+| -------------- | ------- | ---------------------------------- | --------------- |
+| Phone          | 2 to 8  | 9:16 or 16:9                       | 320 to 3840 px  |
+| 7-inch tablet  | up to 8 | 9:16 or 16:9                       | 320 to 3840 px  |
+| 10-inch tablet | up to 8 | 9:16 or 16:9                       | 1080 to 7680 px |
+| Chromebook     | 4 to 8  | 9:16 or 16:9                       | 1080 to 7680 px |
+| Android XR     | 4 to 8  | 9:16 or 16:9                       | 720 to 7680 px  |
+| Foldable       | 3 to 8  | 1:1 and 4:3 unfolded, 10:16 folded | 960 to 3840 px  |
+
+A 2160 px short side suits every slot: the frame's sizes are drawn for it
+and scale with other canvases. Phone captures are taller than 9:16, so they
+always go in a frame.
 
 ## Build
 
@@ -111,8 +159,9 @@ to `DIR` instead, to compare a change with the current kit.
    contact sheet in a temporary folder, screenshot it with a headless
    browser and read it. Check the icon at 1024, 180, 60, 32 and 16 px; the
    Android foreground inside its 66 dp safe circle; the themed (monochrome)
-   icon; the maskable icon inside its 80% circle; and banner text against
-   the engraving.
+   icon; the maskable icon inside its 80% circle; banner text against
+   the engraving; and each screenshot's shape, size and caption, with no
+   code about to change and nothing clipped by the frame's corners.
 2. Headless Edge and Chrome can return before writing the screenshot, so
    wait for the file. They can also capture before they finish drawing,
    which leaves a black block: rebuild if one appears. Use a fresh

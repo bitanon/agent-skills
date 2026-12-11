@@ -1,3 +1,11 @@
+# _next_
+
+- ✨ **New**
+  - `brand-assets`: a `screenshots` output frames a product's captures of
+    its app as store screenshots, each in a device frame under a caption,
+    in the shapes Google Play asks for. `--only` builds just the groups it
+    names.
+
 # 0.6.0
 
 A second plugin, `bitanon-brand`, draws the brand kit of any Bitanon
