@@ -113,7 +113,10 @@ test/
 - **Names say what is checked,** often the input itself (`"0g" throws
   "Invalid character 103 at 1"`), so a failure reads as a bug report.
 - **Platform tags only when needed:** tag a test VM-only only when it
-  genuinely cannot run on the web (files, processes, 64-bit literals).
+  genuinely cannot run on the web (files, processes, 64-bit values). A
+  tag does not help a 64-bit literal: dart2js rejects the whole file, so
+  node runs none of its tests. Build such a value from bytes, or write
+  2^63 - 1 as `-1 >>> 1`.
 - **A 64-bit `int` against a hex vector:** a Dart `int` is signed, so a
   value with the top bit set prints negative, and `toUnsigned(64)` leaves
   it unchanged. Compare with
@@ -138,7 +141,9 @@ otherwise, in the test or in `lib/`.
 
 ## Close coverage
 
-Coverage is collected on the VM only.
+Coverage is collected on the VM only. Performance comes first: never slow
+`lib/` code or reshape it to cover a line. If the fastest code leaves a
+line no test can reach, ask the owner for an ignore (below).
 
 ```sh
 sh scripts/globals.sh                 # once per machine

@@ -5,20 +5,24 @@ Every project that uses a skill reads it from here, so an edit here reaches
 all of them.
 
 ```text
-skills/<name>/SKILL.md      one skill of the `bitanon` plugin (the libraries)
-plugins/<plugin>/           another plugin: .claude-plugin/ and skills/
+.claude-plugin/             the marketplace of all plugins
+plugins/<folder>/           one plugin: `bitanon-<folder>`
+  .claude-plugin/           its plugin.json
+  skills/<name>/SKILL.md    one of its skills
   skills/<name>/scripts/    scripts a skill runs, beside its SKILL.md
-.claude-plugin/             plugin manifest and the marketplace of all plugins
 CHANGELOG.md                one section per version, shared by all plugins
 ```
+
+The plugins are `bitanon-dart` (the Dart libraries) and `bitanon-brand`
+(the brand kit).
 
 Run `python scripts/check.py` after every change; it must print `OK`.
 
 ## Rules for a skill
 
 - **Any agent can follow it.** Plain Markdown, no `${CLAUDE_*}` variables,
-  no tool names, no `bitanon:` prefixes. Claude Code specifics go only in
-  `.claude-plugin/` and the README.
+  no tool names, no plugin prefixes such as `bitanon-dart:`. Claude Code
+  specifics go only in the `.claude-plugin/` folders and the README.
 - **True for every repository.** Repository specifics go in that
   repository's `.claude/<skill>-notes.md`, which the skill asks the agent to
   read. Notes hold only what differs from the skill or adds to it; they
@@ -33,8 +37,9 @@ Run `python scripts/check.py` after every change; it must print `OK`.
 ## Changing a skill
 
 1. Edit the skill's `SKILL.md`. For a new skill, also add a row to the
-   README table. A new plugin needs its `.claude-plugin/plugin.json` and an
-   entry in `.claude-plugin/marketplace.json`.
+   README table. A new plugin needs its folder `plugins/<folder>/`, with
+   `.claude-plugin/plugin.json` and `skills/`, and an entry in
+   `.claude-plugin/marketplace.json`.
 2. Add a bullet under `# _next_` in `CHANGELOG.md`.
 3. To release, rename `# _next_` to the new version and set the same
    `version` in every `plugin.json` in the same commit. After

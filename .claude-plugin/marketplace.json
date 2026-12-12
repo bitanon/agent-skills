@@ -4,9 +4,9 @@
   "owner": { "name": "Sudipto Chandra" },
   "plugins": [
     {
-      "name": "bitanon",
+      "name": "bitanon-dart",
       "description": "Shared skills for the bitanon Dart libraries.",
-      "source": "./"
+      "source": "./plugins/dart"
     },
     {
       "name": "bitanon-brand",

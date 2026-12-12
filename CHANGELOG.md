@@ -1,3 +1,45 @@
+# 0.7.0
+
+The library plugin is renamed `bitanon-dart` and moves to `plugins/dart/`,
+a new `security-audit` skill reviews a library or app against an attacker
+model and a checklist of the flaws that recur in crypto and parsing code,
+the optimize skill zeroes a typed list with `setRange`, and speed comes
+before coverage.
+
+- 💥 **Breaking Changes**
+  - The library plugin is renamed `bitanon-dart` and lives in
+    `plugins/dart/` beside `plugins/brand/`, so every plugin has the same
+    layout. In `.claude/settings.json`, `"bitanon@bitanon"` ->
+    `"bitanon-dart@bitanon"`; then run
+    `claude plugin install bitanon-dart@bitanon --scope project` and
+    `claude plugin uninstall bitanon@bitanon --scope project` in each clone.
+    Skills are invoked as `/bitanon-dart:<name>`. Paths and links
+    `skills/<name>/SKILL.md` -> `plugins/dart/skills/<name>/SKILL.md`, and
+    `claude --plugin-dir ../agent-skills` ->
+    `claude --plugin-dir ../agent-skills/plugins/dart`. The marketplace
+    keeps the name `bitanon`.
+- ✨ **New**
+  - `security-audit`: agree an attacker model, list the surfaces an
+    attacker reaches, review each against a checklist (secrets in errors
+    and memory, timing, nonce and counter misuse, unverified plaintext,
+    64-bit values on JavaScript, byte stores on WebAssembly, hostile
+    input, weak defaults and docs, the release pipeline), challenge every
+    finding, and report one table the owner picks fixes from. A proposed
+    wipe comes with its measured cost, and a memory scan shows whether it
+    pays. Repository specifics go in `.claude/security-audit-notes.md`.
+- 📝 **Documentation**
+  - `optimize`: zero a typed list in use with `setRange` from a list of
+    zeros, through a `Uint8List` view for a wider list: 7-8x faster than
+    a loop or `fillRange` for 256 B to 1 KiB, and 60x faster than
+    `fillRange` for 4 KiB.
+  - `testing` and `optimize`: performance comes before coverage. Code is
+    never slowed or reshaped to cover a line; if the fastest code leaves a
+    line no test can reach, the owner is asked for an ignore. A web twin
+    in its own file is there so a VM test can run both paths.
+  - `testing`: a VM-only tag does not save a test file with a 64-bit
+    literal, since dart2js rejects the whole file; build the value from
+    bytes instead.
+
 # 0.6.3
 
 The benchmark skill checks why a row moved before trusting it, the optimize

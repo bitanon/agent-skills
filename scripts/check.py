@@ -67,9 +67,16 @@ def frontmatter(path, text):
 
 
 def plugin_roots():
-    """The root plugin, then each plugin under plugins/, as folder paths."""
-    extra = sorted(p for p in Path("plugins").glob("*") if p.is_dir())
-    return [Path(".")] + extra
+    """Each plugin's folder under plugins/."""
+    return sorted(p for p in Path("plugins").glob("*") if p.is_dir())
+
+
+def check_layout():
+    """Every plugin lives in plugins/<folder>/; the root holds only the
+    marketplace."""
+    for path in (".claude-plugin/plugin.json", "skills"):
+        if Path(path).exists():
+            fail(path, "belongs in a plugin folder under plugins/")
 
 
 def check_skills():
@@ -82,9 +89,9 @@ def check_skills():
             continue
         names += check_plugin_skills(root)
     if not names:
-        fail("skills/", "no skills found")
+        fail("plugins/", "no skills found")
     if len(names) != len(set(names)):
-        fail("skills/", "two plugins have a skill with the same name")
+        fail("plugins/", "two plugins have a skill with the same name")
     return names
 
 
@@ -147,6 +154,8 @@ def check_manifests():
         name = str(plugin.get("name", ""))
         if not NAME.match(name):
             fail(path, "`name` must be lowercase words joined by `-`")
+        elif name != f"bitanon-{root.name}":
+            fail(path, f"`name` must be `bitanon-{root.name}`, after its folder")
         if not SEMVER.match(str(plugin.get("version", ""))):
             fail(path, "`version` must be X.Y.Z")
         if not plugin.get("description"):
@@ -155,7 +164,7 @@ def check_manifests():
         found.add(name)
         if marketplace is None:
             continue
-        source = "./" if root == Path(".") else f"./{root.as_posix()}"
+        source = f"./{root.as_posix()}"
         if name not in listed:
             fail(".claude-plugin/marketplace.json", f"does not list the plugin `{name}`")
         elif listed[name].get("source") != source:
@@ -168,13 +177,14 @@ def check_manifests():
             ".claude-plugin/marketplace.json",
             f"lists `{name}`, which no plugin.json names",
         )
-    if len(set(versions.values())) > 1:
-        fail(".claude-plugin/", f"plugins differ in version: {versions}")
-    return versions.get(".claude-plugin/plugin.json")
+    shared = set(versions.values())
+    if len(shared) > 1:
+        fail("plugins/", f"plugins differ in version: {versions}")
+    return shared.pop() if len(shared) == 1 else None
 
 
 def check_readme(skills):
-    """The README's skill tables list exactly the skills in skills/ and
+    """The README's skill tables list exactly the skills in
     plugins/*/skills/."""
     try:
         text = Path("README.md").read_text(encoding="utf-8")
@@ -188,13 +198,13 @@ def check_readme(skills):
     for row in sorted(rows - set(skills)):
         fail(
             "README.md",
-            f"skill table lists `{row}`, which has no SKILL.md in skills/ "
-            "or plugins/*/skills/",
+            f"skill table lists `{row}`, which has no SKILL.md in "
+            "plugins/*/skills/",
         )
 
 
 def check_changelog(version):
-    """CHANGELOG.md has a section for the plugin's version."""
+    """CHANGELOG.md has a section for the plugins' version."""
     try:
         text = Path("CHANGELOG.md").read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -205,6 +215,7 @@ def check_changelog(version):
 
 
 def main():
+    check_layout()
     skills = check_skills()
     version = check_manifests()
     check_readme(skills)

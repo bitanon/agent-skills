@@ -166,6 +166,7 @@ the lesson.
 | Copy `Uint8List` -> `Uint8List` | `setRange` | 3.7-9.8x faster than a loop |
 | Copy from a plain `List<int>` | a loop | `setRange` lost 16-25%; `Uint8List.fromList` was 1.7-1.9x slower from 16 B to 1 MB, for growable, fixed and `codeUnits` lists |
 | Fill a new `Uint8List` | nothing (it is zeroed); otherwise a loop | a loop beat `fillRange` by ~15% |
+| Zero a typed list in use | `setRange` from a list of zeros, through a `Uint8List` view for a wider list | 7-8x faster than a loop or `fillRange` for `Uint32List`s of 256 B-1 KiB, 60x faster than `fillRange` for 4 KiB, 2-4x for a 64-128 B `Uint8List`; within 20% at 46 MB, where memory bounds all three; the view made an 8-word `Uint64List` 3x slower |
 | Reverse bytes | a loop | `setRange(0, n, input.reversed)` 26-42x slower |
 | Collect chunks into bytes | a growing `Uint8List` or `BytesBuilder` | 17-25x faster than `List<int>.addAll` then `Uint8List.fromList` |
 
@@ -393,7 +394,7 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   dart2js, so `_web ? exact : fast` costs nothing on the VM.
 - When a web path is more than a line, put it in its own file (a
   `_64bit`/`_32bit` twin chosen by a conditional import) so a VM test can
-  run both paths and coverage stays at 100%. dart2wasm has neither
+  run both paths. dart2wasm has neither
   `dart.library.io` nor `dart.library.ffi`; `dart.library.js_interop` is
   true on dart2js and dart2wasm, and `dart.library.js` is deprecated.
 - **The analyzer and dartdoc read only the default file** of a conditional
@@ -475,8 +476,8 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - **Run node and wasm for shared and web code:** `dart test -p node`, then
   `dart test -P wasm` in its own command. A vector test tagged `vm-only`
   makes node green by skipping; run vectors everywhere.
-- **Coverage stays at 100%** (the `testing` skill); never an ignore comment
-  for a path a test can reach.
+- **Coverage stays at 100%** (the `testing` skill), but never at the cost
+  of speed; never an ignore comment for a path a test can reach.
 - **Windows:** `dart` is a `.bat` shim, so `cmd` mangles `^`, `!` and `>` in
   `--name` regexes. Use plain alternations of substrings.
 

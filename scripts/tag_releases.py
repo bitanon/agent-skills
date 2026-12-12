@@ -8,7 +8,9 @@ import sys
 
 from check import SEMVER
 
-MANIFEST = ".claude-plugin/plugin.json"
+# All plugins share one version; read it from the first manifest a commit
+# has. Commits before the plugins moved under plugins/ have only the second.
+MANIFESTS = ("plugins/dart/.claude-plugin/plugin.json", ".claude-plugin/plugin.json")
 
 
 def git(*args):
@@ -16,9 +18,10 @@ def git(*args):
 
 
 def plugin_version(commit):
-    if not git("ls-tree", "--name-only", commit, "--", MANIFEST):
-        return None
-    return json.loads(git("show", f"{commit}:{MANIFEST}"))["version"]
+    for manifest in MANIFESTS:
+        if git("ls-tree", "--name-only", commit, "--", manifest):
+            return json.loads(git("show", f"{commit}:{manifest}"))["version"]
+    return None
 
 
 def release_base(before, after):
@@ -87,7 +90,7 @@ def tag_release(commit, version):
 def main(before, after):
     base = release_base(before, after)
     commits = git(
-        "rev-list", "--first-parent", "--reverse", f"{base}..{after}", "--", MANIFEST
+        "rev-list", "--first-parent", "--reverse", f"{base}..{after}", "--", *MANIFESTS
     )
     for commit in commits.splitlines():
         version = plugin_version(commit)
