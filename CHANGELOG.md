@@ -1,21 +1,17 @@
-# _next_
+# 0.6.2
 
-The benchmark skill measures only the benchmarks that changed when it
-regenerates BENCHMARK.md, and finds the machine that made it in the report
-itself.
+The benchmark skill refreshes BENCHMARK.md for just the benchmarks that
+changed, and reads the machine that made it from the report itself.
 
 - 📝 **Documentation**
-  - `benchmark`: part C regenerates BENCHMARK.md for a few changed
-    benchmarks with microbench's `--filter` and `--update`, which measure
-    only their groups and keep the last full run's other cells, instead of
-    running the whole suite.
   - `benchmark`: part C finds the machine that made BENCHMARK.md in its
-    last line, `> Measured on ...`, which microbench 0.9 writes, instead of
-    in a footer the benchmark scripts hardcoded. A full regeneration runs
-    when the maintainer asks; a partial one also needs this machine's CPU
-    to match that line.
-  - `benchmark`: shorter, with the same rules. The repository's notes now
-    name its regenerate script and README sync tool.
+    last line, `> Measured on ...`, which microbench 0.9 writes in place of
+    the footer the benchmark scripts hardcoded. A full regeneration runs
+    when the maintainer asks; when only some benchmarks changed and this
+    machine's CPU matches that line, microbench's `--filter` and `--update`
+    measure just their groups and keep the last full run's other cells.
+    The repository's notes name its regenerate script and README sync tool.
+  - `benchmark`: shorter, with the same rules.
 
 # 0.6.1
 
