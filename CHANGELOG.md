@@ -1,3 +1,22 @@
+# _next_
+
+The benchmark skill measures only the benchmarks that changed when it
+regenerates BENCHMARK.md, and finds the machine that made it in the report
+itself.
+
+- 📝 **Documentation**
+  - `benchmark`: part C regenerates BENCHMARK.md for a few changed
+    benchmarks with microbench's `--filter` and `--update`, which measure
+    only their groups and keep the last full run's other cells, instead of
+    running the whole suite.
+  - `benchmark`: part C finds the machine that made BENCHMARK.md in its
+    last line, `> Measured on ...`, which microbench 0.9 writes, instead of
+    in a footer the benchmark scripts hardcoded. A full regeneration runs
+    when the maintainer asks; a partial one also needs this machine's CPU
+    to match that line.
+  - `benchmark`: shorter, with the same rules. The repository's notes now
+    name its regenerate script and README sync tool.
+
 # 0.6.1
 
 The brand-assets skill frames store screenshots, and the testing skill

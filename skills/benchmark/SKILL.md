@@ -6,83 +6,67 @@ description: "Add microbench benchmarks for Dart algorithms or competing package
 # Benchmark: add one, or measure a change
 
 The harness is [microbench](https://bitanon.dev/microbench/), a dev
-dependency. Each `benchmark/<name>.dart` has its own `main()`, and
-`benchmark/benchmark.dart` is the suite that writes BENCHMARK.md. First
-read the repository's notes (last section): they name the files to copy,
-the sizes, how inputs are made, the suite's maps and the extra proof tests,
-and win where they disagree with this file.
+dependency. Each `benchmark/<name>.dart` has its own `main()`;
+`benchmark/benchmark.dart` is the suite that writes BENCHMARK.md. First read
+the repository's notes (last section); they win where they disagree with
+this file.
 
-- **Adding** a benchmark: part A.
-- **Measuring** a change: part B. If no file covers the touched code, do
-  part A first.
-- **Refreshing** BENCHMARK.md: part C.
+Adding a benchmark: part A. Measuring a change: part B, after part A if no
+file covers the touched code. Refreshing BENCHMARK.md: part C.
 
 ## Rules
 
 - **Correctness first.** The touched code's tests pass before any number
-  counts. A faster change with different output is a bug.
-- **Benchmarks load the machine** and can take minutes. Run the full suite
-  only when asked; otherwise run one file or a filter.
-- **One benchmark at a time.** Concurrent runs skew each other. While one
-  runs, even in the background, start no other benchmark and no heavy
-  compile or test run; queue the before and after runs in one command.
-- **The VM comes first.** A change that makes the VM (native and JIT)
-  faster ships even when node or wasm get slower; their tests must still
-  pass. Benchmark node or wasm only for code that runs only on the web, and
-  there the web numbers decide.
-- **Never touch the working tree for a baseline.** No `git stash`,
-  `checkout` or `restore`: the maintainer edits and stages files while you
-  work. Use a separate worktree; if its path already exists as a stale
-  worktree, ask before removing it.
-- **Output goes to `build/`** (gitignored) or a scratch directory, never to
-  tracked files.
-- **Never commit a regenerated BENCHMARK.md** except under part C.
-- Every file takes microbench's options: `--quick` while iterating, `--full`
-  for numbers to compare, `--verify` to check that the rows of each group
-  return the same output, `--filter='<Title> / <Name> /'` (a regex over
+  counts; a faster change with different output is a bug.
+- **One benchmark at a time; the full suite only when asked.** Benchmarks
+  load the machine and skew each other: while one runs, even in the
+  background, start no other benchmark, compile or test run. Queue the
+  before and after runs in one command.
+- **The VM comes first.** A VM win (native and JIT) ships even when node or
+  wasm get slower, as long as their tests pass. Benchmark node or wasm only
+  for web-only code; there the web numbers decide.
+- **Never touch the working tree for a baseline** (`git stash`, `checkout`,
+  `restore`): the maintainer edits and stages files while you work. Use a
+  separate worktree; ask before removing a stale one at that path.
+- **Output goes to `build/`** or a scratch directory, never to tracked
+  files. BENCHMARK.md changes only under part C.
+- **Options** every file takes: `--quick` while iterating, `--full` for
+  numbers to compare, `--verify` (the rows of each group return the same
+  output), `--filter='<Title> / <Name> /'` (a regex over
   `title / name / library`), `--save` and `--baseline`.
 
 ## A. Add a benchmark
 
-A benchmark is done when it runs on its own **and** appears in the suite.
+Done when it runs on its own **and** appears in the suite.
 
 ### A1. `benchmark/<name>.dart`
 
-Copy the closest existing file the notes list, then:
+Copy the closest file the notes list, then:
 
-- **A comparison is not mandatory.** Compare against other packages when
-  they implement the same thing. When none does, a benchmark with only this
-  package's row is fine. Never add a dependency just to have a peer; a new
-  dev dependency needs the maintainer's approval first.
-- **Header:** the copyright lines every other file has.
-- **Imports:** the package itself, each compared package with a short
-  prefix (`as pc`), `package:microbench/microbench.dart` (`SyncBenchmark`,
-  `AsyncBenchmark`, `runMain`, `Metric`) and `'_common.dart'` (the standard
-  sizes and the table helpers such as `measureSizes` and `measureTable`).
-- **One class per library** (and per direction or operation when there are
-  several). The name passed to `super` is the library as the table shows
-  it, such as `'pointycastle'` or `'dart:convert'`.
-- **Same base class for every row.** If any compared library is async, make
-  every class in the file an `AsyncBenchmark`, so all rows pay the same
-  `await` overhead. Otherwise `SyncBenchmark`.
-- **Identical input for every library,** built in the constructor, never in
-  `run()`. Use a `Uint8List` for every library: a plain `List<int>` makes
-  every byte read an interface call, and mixing types skews a row. A library
-  whose API takes only a `String` gets one, and then this package does the
-  same conversion inside `run()`. The notes say how the bytes are made.
-- **`run()` does exactly the work a user's call does,** and nothing else.
-  Construct the object inside `run()` when users construct one per call, so
-  setup is measured for every library alike. `setup()` and `teardown()` run
-  outside the timing.
-- **`run()` returns the result,** so it is not optimized away and
-  `--verify` can check that the rows of a group did the same work. Return
-  comparable bytes. When two libraries differ only in a default that costs
-  the same (a start counter, a padding flag), pass the other value
-  explicitly so the outputs match.
-- **`main`** measures one table with `measureSizes` over the standard
-  sizes, in a group named as in the README, **this package's row first**:
-  it is the baseline of every ratio. Use the same rows, in the same order,
-  as the group in `benchmark.dart`:
+- **Peers are optional.** Compare with other packages that implement the
+  same thing; a file with only this package's row is fine. A new dev
+  dependency needs the maintainer's approval, and never just for a peer.
+- **Header and imports:** the copyright lines; the package; each compared
+  package with a short prefix (`as pc`); `package:microbench/microbench.dart`;
+  and `'_common.dart'` (the standard sizes, `measureSizes`, `measureTable`).
+- **One class per library** (and per direction or operation). The name
+  passed to `super` is the library as the table shows it (`'pointycastle'`,
+  `'dart:convert'`).
+- **One base class for every row:** `AsyncBenchmark` for all if any library
+  is async, so all pay the same `await`; otherwise `SyncBenchmark`.
+- **Identical input, built in the constructor:** a `Uint8List` for every
+  library (a `List<int>` makes each byte read an interface call). A library
+  that takes only a `String` gets one, and this package then does the same
+  conversion inside `run()`. The notes say how the bytes are made.
+- **`run()` does exactly a user's call,** constructing the object inside
+  when users make one per call; `setup()` and `teardown()` are not timed. It
+  **returns the result** as comparable bytes, so nothing is optimized away
+  and `--verify` can compare rows. Where two libraries differ only in a
+  default that costs the same (a start counter, a padding flag), pass the
+  other value so the outputs match.
+- **`main`** measures one table with `measureSizes`, in a group named as in
+  the README, with the rows of its group in `benchmark.dart` in the same
+  order, **this package's row first** (the baseline of every ratio):
   ```dart
   void main(List<String> args) => runMain(args, () async {
         await measureSizes('<Display Name>', {
@@ -93,25 +77,22 @@ Copy the closest existing file the notes list, then:
         });
       });
   ```
-  Every group lists the same rows for every size. For a row that cannot run
-  at one size, return `const SkippedBenchmark('<name>', '<reason>')` there.
-- **Not every benchmark is throughput.** Work with no payload size (a key
-  derivation at a security level, a key exchange, a generator that makes
-  one value per run) uses `measureTable` with its own columns and
-  `metric: Metric.runtime` or `Metric.rate`. The notes list which.
+  Every size lists the same rows; one that cannot run at a size returns
+  `const SkippedBenchmark('<name>', '<reason>')` there.
+- **Not throughput:** work with no payload size (a key derivation level, a
+  key exchange, one generated value per run) uses `measureTable` with its
+  own columns and `Metric.runtime` or `Metric.rate`. The notes list which.
 
 ### A2. Register it in `benchmark/benchmark.dart`
 
-- Import the file with a prefix, `import '<name>.dart' as <name>;`, next to
-  the others.
-- Add a `"<Display Name>": (size) => [...]` group to the matching map, next
-  to its family, using the README's name, **this package's row first**.
-  Keep the `(size) => [...]` closures: a group is built only when its column
-  is measured, so other groups' inputs do not stay alive.
-- A new package needs a `- **Name** : https://pub.dev/packages/...` line in
-  `writeHeaders()` and an entry under `dev_dependencies` only, never
-  `dependencies`, with a version range like the others. If it does not
-  support the package's lowest SDK, CI needs a step that removes it there.
+- `import '<name>.dart' as <name>;` next to the others.
+- A `"<Display Name>": (size) => [...]` group in the matching map, next to
+  its family, **this package's row first**. Keep the closures: a group is
+  built only when its column is measured, so other inputs don't stay alive.
+- A new package: a `- **Name** : https://pub.dev/packages/...` line in
+  `writeHeaders()`, and a `dev_dependencies` entry (never `dependencies`)
+  with a range like the others. If it doesn't support the lowest SDK, CI
+  needs a step that removes it there.
 
 ### A3. Check
 
@@ -123,36 +104,31 @@ dart run benchmark/benchmark.dart --quick --filter='<Display Name> /'
                                                  # its rows in the suite
 ```
 
-Every library should produce a number, and the ratios should be plausible
-next to the neighbouring rows in BENCHMARK.md. A competitor several times
-faster usually skipped work: different input type or content, setup outside
-`run()`, a buffered call that never finished, a missing direction or tag.
+Every library should produce a number, with ratios plausible next to the
+neighbouring rows in BENCHMARK.md. A competitor several times faster
+usually skipped work (another input type or content, setup outside
+`run()`, an unfinished buffered call, a missing direction or tag).
 `--verify` catches most of it; skip it only where outputs legitimately
 differ (time-based or random values).
 
 ## B. Measure a change
 
 A performance change ships only with **both numbers** and **identical
-output**. JIT warm-up, machine load and differences between machines all
-produce numbers that lie.
+output**.
 
-- **Same machine, same session** for before and after. Numbers from
-  different machines, or from a laptop on battery and on power, are not
-  comparable.
-- **Compile to native.** Committed tables come from AOT-compiled code, and
-  JIT numbers can differ a lot. Never compare a JIT run with a native one.
-  JIT runs are fine for ranking ideas while iterating.
-- **Let microbench compare.** It alternates the rows of a table in rounds,
-  and with `--baseline` it tests every cell for a significant change. For
-  close calls, measure each side once with `--full`, which pools 3
-  processes (`--processes=N` for more), instead of repeating runs by hand.
+- **Same machine, session and power source** for before and after.
+- **Native, not JIT.** Committed tables are AOT; never compare a JIT run
+  with a native one. JIT is fine for ranking ideas while iterating.
+- **Let microbench compare.** It alternates rows in rounds, and `--baseline`
+  tests every cell for a significant change. For close calls, measure each
+  side once with `--full` (3 pooled processes; `--processes=N` for more)
+  instead of repeating runs by hand.
 
 ### B1. Pick the file
 
-Use the file for the code you touched. If the touched code is shared (a
-base class, a block loop, a table), pick two or three files that exercise
-it in different ways, as the notes suggest. For suite rows, run
-`benchmark/benchmark.dart` with `--filter`.
+The file for the code you touched. For shared code (a base class, a block
+loop, a table), two or three files that exercise it differently, as the
+notes suggest. For suite rows, `benchmark/benchmark.dart` with `--filter`.
 
 ### B2. Baseline, then candidate
 
@@ -166,96 +142,92 @@ git worktree remove --force ../<repo>-baseline
 dart run microbench benchmark/<name>.dart --baseline=build/before.jsonl --save=build/after.jsonl
 ```
 
-`dart run microbench <file>` compiles the file to a native executable and
-runs it (`--target=jit` for the JIT). The second run prints a
-Before/After/Change/Verdict table; a `regression` verdict is a change past
-`--threshold` (default 5%) that is also significant. To compare saved runs
-again without measuring: `dart run microbench diff build/before.jsonl
-build/after.jsonl`.
+`dart run microbench <file>` compiles to native and runs it (`--target=jit`
+for the JIT). The second run prints Before/After/Change/Verdict; a
+`regression` is a significant change past `--threshold` (5%).
+`dart run microbench diff build/before.jsonl build/after.jsonl` compares
+saved runs again without measuring.
 
-**Web-only code.** If the change touched code that runs only on the web (a
-32-bit twin, a JS-specific branch), the VM numbers say nothing about it.
-Measure it compiled to JS on node; otherwise skip node:
+**Web-only code** (a 32-bit twin, a JS-specific branch): the VM numbers say
+nothing about it, so measure it on node (`--target=wasm` for dart2wasm);
+otherwise skip node. `--save` and `--baseline` need a native runtime, so
+compare the printed tables, ignoring competitor rows that crash on node:
 
 ```sh
 dart run microbench --target=js --format=text benchmark/<name>.dart
 ```
 
-(`--target=wasm` for dart2wasm.) `--save` and `--baseline` need a native
-runtime, so compare the two printed tables. Ignore competitor rows that
-crash on node.
-
-Numbers from a standalone scratch harness only rank ideas: the full AOT
-build inlines differently. The before/after table comes from the
-repository's benchmark files. The `optimize` skill lists more traps (input
-types, small sizes, constant data).
+A standalone scratch harness only ranks ideas (the full AOT build inlines
+differently); the before/after table comes from the repository's files. The
+`optimize` skill lists more traps (input types, small sizes, constant data).
 
 ### B3. Prove the output is unchanged
 
-Run the touched code's known-answer tests and its differential tests
-against other packages, on the VM and on node (`dart test -p node`): web
-ints are doubles, and a fast VM trick can break there. If the changed path
-has no known-answer coverage (a block boundary, a partial last block, a long
-input), dump outputs for varied inputs from the baseline worktree (lengths
-0, 1, block−1, block, block+1, 1000, random data) and diff them against the
-candidate. Expected values come from the baseline or an outside reference,
-never from the new code. Add the case as a test.
+Run the touched code's known-answer and differential tests on the VM and
+node (`dart test -p node`): web ints are doubles, and a VM trick can break
+there. If the changed path has no known-answer coverage (a block boundary,
+a partial last block, a long input), dump outputs from the baseline
+worktree for lengths 0, 1, block−1, block, block+1, 1000 and random data,
+diff them against the candidate, and add the case as a test. Expected
+values come from the baseline or an outside reference, never the new code.
 
 ### B4. Report
 
-One table per benchmark: row × size with before, after and Δ%, plus the
+One table per benchmark, row × size with before, after and Δ%, plus the
 machine, `dart --version` and the target (native, JIT, JS, wasm). Then:
 
-- **Noise:** a change microbench does not call significant, or within ±3%,
-  is noise, not a win.
-- **Regressions:** one past 3% at any size on the VM gets called out, not
-  averaged away. A node or wasm slowdown in shared code is reported, not a
-  reason to drop a VM win. A change that speeds up large inputs but slows small ones is a
-  trade-off for the maintainer to decide.
-- **Competitors:** if the package lost a `[best]` mark it held before, say
-  so.
-- **Small inputs are noisy:** say so when reporting them.
-- The test run that proves identical output, and a proposed commit message
-  with the numbers.
+- **Noise:** not significant, or within ±3%, is not a win. Say when small
+  inputs are noisy.
+- **Regressions:** past 3% at any size on the VM, called out, not averaged
+  away. A node or wasm slowdown in shared code is reported, not a reason to
+  drop a VM win. Faster on large inputs but slower on small ones is the
+  maintainer's trade-off.
+- **Competitors:** say if the package lost a `[best]` mark it held.
+- The test run proving identical output, and a proposed commit message with
+  the numbers.
 
-Report a failed optimization honestly and recommend reverting it: "it
-should be faster in theory" does not survive the measurement.
+Report a failed optimization honestly and recommend reverting it: "faster
+in theory" does not survive the measurement.
 
-## C. Regenerate BENCHMARK.md (only on a reference machine)
+## C. Regenerate BENCHMARK.md (only when the maintainer asks)
 
 BENCHMARK.md is generated, and the README embeds it verbatim. Its numbers
-mean something only from a reference machine: the ones `scripts/benchmark.sh`
-(macOS) and `scripts\benchmark.bat` (Windows) name in the footer they write.
-Check this machine's CPU against that name:
+count only from one of the maintainer's reference machines; its last line,
+`> Measured on <processor>, ...`, written by microbench, names the one that
+made it. This machine's CPU:
 
 ```sh
 sysctl -n machdep.cpu.brand_string                          # macOS
 powershell -c "(Get-CimInstance Win32_Processor).Name"      # Windows
+lscpu | grep 'Model name'                                   # Linux
 ```
 
-- **Match, and the maintainer asked:** run the script for this platform. It
-  runs the VM tests, compiles `benchmark/benchmark.dart`, rewrites
-  BENCHMARK.md with the machine and SDK footer, and re-embeds it in the
-  README. Close other heavy programs first; microbench warns when a table's
+- **Asked:** on the machine named, run the regenerate script the notes name
+  for this platform; it rewrites BENCHMARK.md and re-embeds it in the
+  README. Close heavy programs first; microbench warns when a table's
   samples varied too much to trust.
+- **Asked, only some benchmarks changed, and this CPU matches the
+  `> Measured on` line** (the kept cells come from it): measure just those.
+  Compile the suite as the script does and run it with the script's options
+  plus `--filter=REGEX --update=<the run it saved>`: microbench measures the
+  matching groups whole, keeps the other cells, writes the whole
+  BENCHMARK.md and saves the merged run back. Then re-embed it. If
+  microbench refuses or cannot read the saved run, run the full script.
 - **Anything else:** measurement only. Never commit BENCHMARK.md or the
-  README's benchmark section, and revert them if your diff touches them.
+  README's benchmark section; revert them if your diff touches them.
 
-Then sanity-check the diff of BENCHMARK.md:
+Then check the diff of BENCHMARK.md:
 
-- A cell that moved more than about 2× with no code change touching that
-  algorithm is suspect: rerun that file before accepting it.
-- Bars, winner marks and ratios are generated by `benchmark/benchmark.dart`;
-  never hand-edit them.
-- If BENCHMARK.md changed any other way, re-embed it with
-  `dart run tool/sync_benchmark_readme.dart`; never splice the README by
-  hand. Other embeds (`<!-- file: example/... -->`) are separate.
+- A cell that moved more than about 2× with no change to that algorithm is
+  suspect: rerun that file first.
+- Bars, winner marks and ratios are generated; never hand-edit them.
+- Re-embed only with the tool the notes name, never by hand.
 - Never mix runs from different machines in one BENCHMARK.md.
 
 ## In this repository
 
 Read `.claude/benchmark-notes.md` at the repository root when it exists:
-the files to copy, class names, how inputs are made, the suite's maps,
-review traps, representative files for shared code, web-only paths and the
-extra proof tests. Where it and this file disagree, the repository's notes
-win.
+the files to copy, class names, inputs, the suite's maps, review traps,
+representative files for shared code, web-only paths, extra proof tests,
+and how BENCHMARK.md is regenerated and re-embedded.
+Where it and this file disagree, the notes win.
