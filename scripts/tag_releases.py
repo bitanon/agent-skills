@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Push version tags for plugin release commits in a main-branch update."""
+"""Push version tags for plugin release commits in a main-branch update,
+and for the pushed tip when its plugin version has no tag yet."""
 
 import json
 import subprocess
@@ -50,21 +51,29 @@ def release_base(before, after):
     )
 
 
-def tag_release(commit, version):
-    if not isinstance(version, str) or not SEMVER.fullmatch(version):
-        raise SystemExit(f"{commit}: invalid plugin version {version!r}")
-    changelog = git("show", f"{commit}:CHANGELOG.md")
-    if not changelog.startswith(f"# {version}\n"):
-        raise SystemExit(f"{commit}: the top CHANGELOG heading must be # {version}")
+def top_heading_is(commit, version):
+    return git("show", f"{commit}:CHANGELOG.md").startswith(f"# {version}\n")
 
-    tag = f"v{version}"
+
+def remote_tag_commit(tag):
     ref = f"refs/tags/{tag}"
     peeled_ref = f"{ref}^{{}}"
     remote_refs = {}
     for line in git("ls-remote", "--tags", "origin", ref, peeled_ref).splitlines():
         sha, remote_ref = line.split("\t", 1)
         remote_refs[remote_ref] = sha
-    tagged_commit = remote_refs.get(peeled_ref, remote_refs.get(ref))
+    return remote_refs.get(peeled_ref, remote_refs.get(ref))
+
+
+def tag_release(commit, version):
+    if not isinstance(version, str) or not SEMVER.fullmatch(version):
+        raise SystemExit(f"{commit}: invalid plugin version {version!r}")
+    if not top_heading_is(commit, version):
+        raise SystemExit(f"{commit}: the top CHANGELOG heading must be # {version}")
+
+    tag = f"v{version}"
+    ref = f"refs/tags/{tag}"
+    tagged_commit = remote_tag_commit(tag)
     if tagged_commit == commit:
         print(f"{tag} already points to {commit}")
         return
@@ -84,6 +93,19 @@ def main(before, after):
         version = plugin_version(commit)
         if version is not None and version != plugin_version(f"{commit}^1"):
             tag_release(commit, version)
+
+    # A release commit that failed the check was never tagged, and the push
+    # that fixes it may not touch the manifest: tag the tip for that version.
+    version = plugin_version(after)
+    if version is None or remote_tag_commit(f"v{version}") is not None:
+        return
+    if top_heading_is(after, version):
+        tag_release(after, version)
+    else:
+        print(
+            f"v{version} has no tag, but the top CHANGELOG heading of {after} "
+            f"is not # {version}, so the tip is not tagged."
+        )
 
 
 if __name__ == "__main__":
