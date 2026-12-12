@@ -276,12 +276,38 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   once before the loop (`w[63]`) and bounding the loop so `i + 7` is in range
   removed bounds checks: +4%.
 - **Where it cannot, `@pragma('vm:unsafe:no-bounds-checks')`** removes
-  them from a function: a decode loop whose reads advance by a variable
-  step got 9-49% faster at every size and input mix. Use it only with a
-  proof, in a comment, that every index is in range: a wrong index then
-  corrupts memory instead of throwing. Put it on the loop's function and
-  on each caller it inlines into; dart2js and dart2wasm ignore it.
+  them from a function. It pays most where an index moves by a variable
+  step:
+  - a decode loop whose reads advance that way got 9-49% faster at every
+    size and input mix;
+  - an encoder that writes 2 or 4 bytes per element at a running position
+    (`out[p++]`), into a buffer sized for the worst case, got 1.3-1.4x
+    faster from 32 B to 1 MB. Its proof is the buffer size: `width` bytes
+    per element, and no element writes more.
+
+  Use it only with a proof, in a comment, that every index is in range: a
+  wrong index then corrupts memory instead of throwing. The proof must hold
+  for every list a caller can pass:
+  - prove each index from lengths read once, never from values read twice:
+    a loop that counts in one pass and writes in a second gets no pragma;
+  - index with a counter below a length, not with a for-in loop over the
+    caller's list, whose iterator may yield more than its `length`;
+  - check a table the caller passes once per call, and throw an
+    `ArgumentError`, before a word of known width indexes it.
+
+  It acts only in AOT code. JIT keeps every check, so a plain test run never
+  executes the unchecked code: also run the tests AOT-compiled
+  (`dart test -p vm -c exe`). It covers the indexing written in the marked
+  function and the SDK list methods called there (`[]`, typed lists,
+  `codeUnitAt`), not code inlined from another function: mark each function
+  that indexes, a prefer-inline helper too. A function that only calls
+  others gains nothing from it. dart2js and dart2wasm ignore it.
   `vm:align-loops` changed nothing.
+- **Move throws out of inlined helpers.** A validator inlined several times
+  per loop pass, each copy building a `FormatException` with an
+  interpolated message, made its decode loop 8-22% faster once the throw
+  moved into a `@pragma('vm:never-inline')` function that returns `Never`.
+  On a function the VM already kept out of line, the pragma changed nothing.
 - **Keep sentinels out of the fast path.** Nest the whole fast path inside
   `if (ok)` instead of setting a sentinel and testing it later: a combined
   check that ranked +20% in a prototype lost 3% that way, and won 5% nested.

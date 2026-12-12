@@ -1,3 +1,25 @@
+# _next_
+
+The optimize skill measures bounds-check removal on a loop that writes at a
+running position, says where that pragma acts and when it is safe, and
+moves throws out of inlined helpers.
+
+- 📝 **Documentation**
+  - `optimize`: `@pragma('vm:unsafe:no-bounds-checks')` made an encoder
+    that writes 2 or 4 bytes per element at a running position 1.3-1.4x
+    faster from 32 B to 1 MB; its in-range proof is the buffer's
+    worst-case size.
+  - `optimize`: the same pragma acts only in AOT code, and only on the
+    marked function's own indexing, not on code inlined into it, so each
+    function that indexes needs it and the tests also run AOT-compiled.
+    Its proof must hold for any list a caller passes: no pragma on a loop
+    that counts in one pass and writes in another, or that iterates the
+    caller's list, and a caller's table is checked once per call. The old
+    advice to also mark each caller is gone.
+  - `optimize`: a throw moved out of a validator inlined several times per
+    pass, into a `vm:never-inline` function, made a decode loop 8-22%
+    faster.
+
 # 0.7.0
 
 The library plugin is renamed `bitanon-dart` and moves to `plugins/dart/`,
