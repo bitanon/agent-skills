@@ -67,9 +67,13 @@ cannot know.
      version's main change in a user's words. Rewrite it whenever a new
      bullet changes what the version is about.
    - **The groups,** in this order, each an icon and a bold name:
-     💥 **Breaking Changes**, ✨ **New**, ⚡ **Performance**,
-     🐛 **Fixes**, 📝 **Documentation**, 📦 **Dependencies**. Use only the
-     groups you need; the bullets go under them, indented 2 spaces.
+     💥 **Breaking Changes**, ✨ **New**, 🔧 **Improvements**,
+     ⚡ **Performance**, 🐛 **Fixes**, 📝 **Documentation**,
+     📦 **Dependencies**. Use only the groups you need; the bullets go
+     under them, indented 2 spaces.
+   - **Improvements** holds a change to existing behavior or output that
+     breaks nothing users rely on, such as an option that now ignores case
+     or a table that shows more. It is not new API and not a fix.
    - Written for users: what changed for them, not how the code changed.
      Name who is affected and what they must do.
    - A breaking change gives the migration (`` `old` -> `new` ``).

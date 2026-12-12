@@ -1,10 +1,13 @@
 # 0.6.3
 
 The benchmark skill checks why a row moved before trusting it, the optimize
-skill builds a derived table once, and the testing skill compares 64-bit
-values the signed way.
+skill builds a derived table once, the testing skill compares 64-bit
+values the signed way, and CHANGELOGs gain an Improvements group.
 
 - 📝 **Documentation**
+  - `commit-and-changelog`: a new 🔧 **Improvements** group, between
+    **New** and **Performance**, for a change to existing behavior or
+    output that breaks nothing users rely on.
   - `benchmark`: when this package loses at small inputs, part A times its
     public call against the internal function before calling the algorithm
     slower. Part C rereads the `run()` of a row that moved while its
