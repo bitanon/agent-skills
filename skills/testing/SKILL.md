@@ -114,6 +114,11 @@ test/
   "Invalid character 103 at 1"`), so a failure reads as a bug report.
 - **Platform tags only when needed:** tag a test VM-only only when it
   genuinely cannot run on the web (files, processes, 64-bit literals).
+- **A 64-bit `int` against a hex vector:** a Dart `int` is signed, so a
+  value with the top bit set prints negative, and `toUnsigned(64)` leaves
+  it unchanged. Compare with
+  `BigInt.parse(hex, radix: 16).toSigned(64).toInt()`, or compare the hex
+  of the bytes.
 
 ## Run them everywhere
 

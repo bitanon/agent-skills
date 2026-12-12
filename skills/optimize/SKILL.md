@@ -72,11 +72,13 @@ the lesson.
     `Uint8List.fromList([h >>> 56, ...])` builds a growable list first
     (670 to 1270 Mbps at 10 bytes).
   - Per-instance state beats per-call setup, and lets the class stay `const`.
-- **Building a table per call pays only for long input.** An `Int64List` of
-  slicing tables built per call (~2 us) above 4 KiB took 5 MB from 5.6 to
-  14 Gbps but lost 1 KB from 5.6 to 2.2 (break-even ~2 KiB). Gate it on the
-  input length. A table cached in a top-level variable is not an option: the
-  maintainer rejects runtime globals.
+- **Build a derived table once, on first use.** An `Int64List` of slicing
+  tables built per call (~2 us) paid only for long input: it took 5 MB from
+  5.6 to 14 Gbps but lost 1 KB from 5.6 to 2.2 (break-even ~2 KiB). Held in
+  a `static final` field of a private class, built on first use and never
+  written again, the same tables serve every length: 1 KB went from 6.2 to
+  15 Gbps and 10 bytes from 4.4 to 5.9. Keep it read-only: a global that a
+  call writes is still out.
 - **Don't make a pass just to size the output.** Allocate for the common
   case and fix up the rare one (trim, or recount only when it occurs):
   dropping counting passes made a decoder 2.1x and an encoder 1.3x faster.
@@ -129,6 +131,13 @@ the lesson.
   size: check `offsetInBytes` once per call, and copy otherwise (copy plus an
   aligned path measured the same as `getUint64` in place, so there is no
   third path). Views use host byte order, little-endian on every VM target.
+- **Below a few KB, `asByteData` beats a view.** On AOT,
+  `chunk.buffer.asByteData(chunk.offsetInBytes, chunk.length)` read with
+  `getUint64(i, Endian.little)` compiles to one unaligned load: no alignment
+  step and no view allocated per call. In a table-driven checksum it beat an
+  aligned `Uint64List` view by 8-16% at 64-255 bytes and 7.5% at 1 KB, and
+  tied at 2 MB. Use `asByteData`, not `ByteData.view`, which adds a call
+  the VM does not inline.
 - **Align, then go wide.** For byte-at-a-time state machines, run bytes until
   `(offsetInBytes + i) & 7 == 0`, then read a `Uint64List.view(buffer, 0,
   ...)` (offset 0 is always aligned): +10% to 2x. For scans, skip any

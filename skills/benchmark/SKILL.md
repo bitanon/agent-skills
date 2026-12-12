@@ -111,6 +111,12 @@ usually skipped work (another input type or content, setup outside
 `--verify` catches most of it; skip it only where outputs legitimately
 differ (time-based or random values).
 
+Or this package's public call pays for objects the competitor's doesn't
+(a sink and a digest for an `int` checksum: 2.6-3.5x at 10 bytes). Before
+calling the algorithm slower, time the public call against the internal
+function in a scratch file; a new public fast path is the maintainer's
+API decision.
+
 ## B. Measure a change
 
 A performance change ships only with **both numbers** and **identical
@@ -220,6 +226,17 @@ Then check the diff of BENCHMARK.md:
 
 - A cell that moved more than about 2× with no change to that algorithm is
   suspect: rerun that file first.
+- A row that moved while its algorithm didn't: read its `run()` against
+  part A again. An API change can make one row do more work (a wrapper
+  that now encodes its `String`), and rows that read a `String`'s
+  `codeUnits` time the reads more than the algorithm (checksums ran 7-17x
+  slower than on a `Uint8List`).
+- Judge a move against the peer rows of its group, whose code did not
+  change: when the SDK changed between the runs (microbench `diff` warns),
+  a move no bigger than theirs is the SDK or the machine.
+- Rerun a group for a reason (its benchmark changed, a cell is suspect),
+  never to turn losses into wins: rerunning only lost cells and keeping
+  the flips biases the table. Measure whole groups and keep what they give.
 - Bars, winner marks and ratios are generated; never hand-edit them.
 - Re-embed only with the tool the notes name, never by hand.
 - Never mix runs from different machines in one BENCHMARK.md.

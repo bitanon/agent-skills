@@ -1,3 +1,24 @@
+# 0.6.3
+
+The benchmark skill checks why a row moved before trusting it, the optimize
+skill builds a derived table once, and the testing skill compares 64-bit
+values the signed way.
+
+- 📝 **Documentation**
+  - `benchmark`: when this package loses at small inputs, part A times its
+    public call against the internal function before calling the algorithm
+    slower. Part C rereads the `run()` of a row that moved while its
+    algorithm didn't, judges a move against the group's unchanged peer
+    rows, notes that an untracked `pubspec.lock` hides a peer's version
+    change, and reruns whole groups for a reason, never just lost cells.
+  - `optimize`: a table derived at run time is built once, on first use,
+    in a `static final` field of a private class, so it pays at every input
+    length; only a global that a call writes stays ruled out. Below a few
+    KB, words read with `asByteData(...).getUint64` beat a typed view.
+  - `testing`: a 64-bit expected value from hex is compared as
+    `BigInt.parse(hex, radix: 16).toSigned(64).toInt()`; `toUnsigned(64)`
+    changes nothing on a Dart `int`.
+
 # 0.6.2
 
 The benchmark skill refreshes BENCHMARK.md for just the benchmarks that
