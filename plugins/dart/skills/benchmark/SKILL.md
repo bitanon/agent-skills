@@ -156,12 +156,22 @@ saved runs again without measuring.
 
 **Web-only code** (a 32-bit twin, a JS-specific branch): the VM numbers say
 nothing about it, so measure it on node (`--target=wasm` for dart2wasm);
-otherwise skip node. `--save` and `--baseline` need a native runtime, so
-compare the printed tables, ignoring competitor rows that crash on node:
+otherwise skip node. `--save`, `--baseline` and `--processes` need a native
+runtime, and one node process can land in a slow mode. So run the program
+once per side to compile it, with its options built in, then run the
+compiled program 6 times per side, alternating sides, and pool each side's
+JSON lines:
 
 ```sh
-dart run microbench --target=js --format=text benchmark/<name>.dart
+dart run microbench --target=js --format=json --quick benchmark/<name>.dart
+node build/microbench/<name>.run.cjs > <side>-1.jsonl   # and -2 to -6
+dart run microbench pool --save=<side>.jsonl <side>-1.jsonl ...
+dart run microbench diff before.jsonl after.jsonl
 ```
+
+Copy `build/microbench/<name>.*` aside between the sides. A competitor
+whose package does not compile to JS goes out of the program, on both
+sides.
 
 A standalone scratch harness only ranks ideas (the full AOT build inlines
 differently); the before/after table comes from the repository's files. The

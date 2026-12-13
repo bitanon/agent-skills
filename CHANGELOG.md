@@ -2,8 +2,11 @@
 
 The optimize skill measures bounds-check removal on a loop that writes at a
 running position, says where that pragma acts and when it is safe, moves
-throws out of inlined helpers, trusts a safe generic cast on dart2js, and
-rules out runtime globals in a library.
+throws out of inlined helpers, trusts a safe generic cast on dart2js,
+builds a large derived table on first use instead of keeping it `const`,
+says where bounds-check removal and web inlining pay in hash code, and
+tells code placement from a real change. The benchmark skill pools node
+runs.
 
 - 📝 **Documentation**
   - `optimize`: `@pragma('vm:unsafe:no-bounds-checks')` made an encoder
@@ -24,17 +27,44 @@ rules out runtime globals in a library.
     15-30 ns on every call, even at -O4. A cast that cannot fail goes alone
     into a helper marked `dart2js:as:trust`, so input casts stay checked;
     that made a generic UTF-8 encode wrapper 1.9x faster.
-  - `optimize`: a library that applications ship declares no top-level or
-    static variable that is not `const`, lazy or read-only ones included;
-    tables stay `const` and state stays in objects. A dev-only tool may
-    keep global state. The advice to hold a derived table in a
-    `static final` field is gone.
+  - `optimize`: in an AOT build a `const` table is in memory from program
+    start whenever code that can read it is compiled in, about 24 bytes an
+    entry of 32-bit values, while a top-level or static `final` costs
+    nothing until its first read. A large table that follows from a few
+    constants, such as a CRC table or one made from an S-box, is built
+    once on first use into a typed list, from a builder that is not
+    inlined. Over built tables CRC-64 ran 2.5x, Whirlpool 2.1x and
+    Streebog 1.7x faster than over 32-bit pairs, CRC-16 up to 1.26x and
+    CRC-32 up to 1.09x faster than over `const` lists, and CRC-64's tables
+    stopped costing 188 KiB at startup. Small tables stay `const`. A
+    library declares no other global (no `var`, no `late` without `final`,
+    nothing that caches results or state between calls); a dev-only tool
+    may keep global state.
   - `optimize`: wiping a buffer by `setRange` from a block of zeros made
     per call, at most 4 KiB, was 1.7x faster than a byte loop at 57 bytes,
     9x at 1 KiB and 27x at 64 KiB; below ~56 bytes, 8 stores a step win.
     Zeroing a `Uint32List` or `Uint64List` as words, without a byte view,
     was 4.4-5.4x faster at 8 words and 2.1x at 64, up to ~1 KiB (32-bit)
     or ~4 KiB (64-bit) words, past which the block wins.
+  - `optimize`: in hash and checksum code the bounds-check pragma paid
+    1.05-1.64x on reads at a running offset or a computed index (blocks
+    read in place, S-box tables, a schedule read through a permutation,
+    memory blocks at computed offsets), 0-7% on constant indices, and
+    nothing on table lookups in a serial chain. A caller's offset, range
+    or public position field is checked once per call, and touching the
+    last element checks nothing under the pragma.
+  - `optimize`: `dart2js:prefer-inline` made round helpers 1.1-9x and
+    S-box lookups 3.4-3.8x faster on node where dart2js did not inline them
+    on its own, changed nothing on one-line helpers, and made a large
+    helper 8-10% slower: measure it.
+  - `optimize`: code placement alone moved unchanged loops 7-90%; builds
+    with `--align-all-loops` on both sides matched within 1.4%. Comparing
+    `--print-instructions-sizes-to` output of the whole program proves a
+    change leaves VM code alone, and lists the functions a change reaches.
+  - `benchmark`: a node comparison runs the compiled program 6 times per
+    side and pools them with `microbench pool`, since `--save` and
+    `--processes` need a native runtime; a competitor that does not
+    compile to JS leaves the program on both sides.
 
 # 0.7.0
 

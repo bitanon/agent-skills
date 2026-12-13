@@ -71,12 +71,12 @@ the lesson.
     `Uint8List.fromList([h >>> 56, ...])` builds a growable list first
     (670 to 1270 Mbps at 10 bytes).
   - Per-instance state beats per-call setup, and lets the class stay `const`.
-- **A derived table is `const`, or built per call past its break-even
-  length.** An `Int64List` of slicing tables built per call (~2 us) paid
-  only for long input: it took 5 MB from 5.6 to 14 Gbps but lost 1 KB from
-  5.6 to 2.2 (break-even ~2 KiB). Held in a `static final` field, the same
-  tables served every length (1 KB went from 6.2 to 15 Gbps), but a field
-  like that is a runtime global, which section 12 rules out.
+- **A derived table is built once, not per call.** An `Int64List` of
+  slicing tables built per call (~2 us) paid only for long input: it took
+  5 MB from 5.6 to 14 Gbps but lost 1 KB from 5.6 to 2.2 (break-even
+  ~2 KiB). Held in a `static final` field and built on its first read, the
+  same tables served every length (1 KB went from 6.2 to 15 Gbps). Section
+  12 says which tables to build that way.
 - **Don't make a pass just to size the output.** Allocate for the common
   case and fix up the rare one (trim, or recount only when it occurs):
   dropping counting passes made a decoder 2.1x and an encoder 1.3x faster.
@@ -179,9 +179,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   while a prototype inlined them (1.6 to 1.1 Gbps until written out by hand).
   A rotation helper in a round loop ran 1.63 Gbps in a small exe and 2.64 in
   a large one. In round functions, write the hot code out yourself.
-- **Put `@pragma('dart2js:prefer-inline')` beside it.** dart2js ignores the
-  VM hint: shared loops with only the VM pragma ran 3-6x slower on node than
-  with both, and no row got slower.
+- **Put `@pragma('dart2js:prefer-inline')` beside it, and measure.**
+  dart2js ignores the VM hint: shared loops with only the VM pragma ran 3-6x
+  slower on node than with both. It pays where dart2js does not inline on
+  its own: round helpers got 1.1-9x faster, S-box lookups 3.4-3.8x.
+  One-line helpers it already inlined did not change, and a large helper
+  over 64-bit register objects got 8-10% slower inlined. The VM ignores
+  it, so VM code stays the same (section 16 shows how to check).
 - **A loop shared by two callers must inline**, or its one copy sees both
   callers' list classes and every `[]` is an interface call. A slicing-by-8
   checksum loop ran 2.9 Gbps without `prefer-inline`, slower than the byte
@@ -281,7 +285,17 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   - an encoder that writes 2 or 4 bytes per element at a running position
     (`out[p++]`), into a buffer sized for the worst case, got 1.3-1.4x
     faster from 32 B to 1 MB. Its proof is the buffer size: `width` bytes
-    per element, and no element writes more.
+    per element, and no element writes more;
+  - in hash and checksum code, reads at a running offset or a computed
+    index: blocks read in place 1.1-1.47x, S-box tables 1.17-1.35x, a
+    message schedule read through a permutation (`m[s[k]]`) 1.05-1.4x,
+    memory blocks at computed offsets 1.09-1.23x, a checksum loop
+    1.14-1.64x.
+
+  Constant indices gained 0-7%. Reads that a check before the loop already
+  bounds gained nothing, nor did table lookups in a serial chain, where
+  each index comes from the last lookup (a CRC one byte at a time, an S-box
+  round): their latency hides the checks.
 
   Use it only with a proof, in a comment, that every index is in range: a
   wrong index then corrupts memory instead of throwing. The proof must hold
@@ -291,7 +305,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   - index with a counter below a length, not with a for-in loop over the
     caller's list, whose iterator may yield more than its `length`;
   - check a table the caller passes once per call, and throw an
-    `ArgumentError`, before a word of known width indexes it.
+    `ArgumentError`, before a word of known width indexes it;
+  - check a caller's offset or range once per call, with a `RangeError`,
+    and so a public field a caller can set, such as a buffer position: a
+    block function that reads 64 bytes at `offset` first checks
+    `0 <= offset <= block.length - 64`;
+  - under the pragma, touching the last element (above) checks nothing:
+    prove each buffer's length from where it is made.
 
   It acts only in AOT code. JIT keeps every check, so a plain test run never
   executes the unchecked code: also run the tests AOT-compiled
@@ -333,13 +353,32 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 
 ## 12. Tables and constants
 
-- **No runtime globals.** A library that applications ship declares no
-  top-level or static variable that is not `const`: no `final`, `var` or
-  `late` one, lazy or not, read-only or not. Each holds memory from its first
-  use until the program exits, in every program that imports the library.
-  Keep tables `const`, state in objects, and a second result in a record or
-  a field. A dev-only tool, such as a benchmark harness, may keep global
-  state.
+- **A `const` table is in memory from the start, a `final` one from its
+  first read.** In an AOT build, tree shaking drops the code an app cannot
+  reach and the constants only that code reads, so importing a library costs
+  nothing by itself. Every constant left is loaded with the program, whether
+  or not its code ever runs: a `const` list cost about 24 bytes an entry of
+  32-bit values and 16 of 16-bit values (CRC-64 tables of 8,192 entries:
+  +188 KiB at startup). A top-level or static `final` is built on its first
+  read and costs only its slot before that: a 1 MiB `Int64List` left startup
+  memory unchanged and added 1.1 MiB on its first read. `late` changes
+  nothing on a top-level or static variable.
+- **Build a large table that follows from a few constants once, on first
+  use**, into a typed list in a top-level or static `final`. A CRC table is
+  linear in its index, so it follows from its 8 entries at the powers of two
+  by doubling: eight 256-entry CRC-64 tables need 64 constants instead of
+  4,096 pair entries, and nothing at startup. A table made from an S-box
+  follows from the S-box and the linear map: 256 bytes and 64 matrix rows
+  for Streebog, three 16-entry mini-boxes for Whirlpool. The typed list was
+  faster than the `const` list it replaced even for 16- and 32-bit entries
+  (CRC-16 1.11-1.26x, CRC-32 up to 1.09x). Don't inline the builder: it
+  runs once, and 16 inlined copies made one program 19 KiB larger. Keep a
+  table `const` when it is small or follows from no rule, such as bcrypt's
+  digits of pi. Declare no other global in a library that
+  applications ship: no `var`, no `late` without `final`, and no `final`
+  that caches a result, a buffer or state between calls. Keep state in
+  objects and a second result in a record or a field. A dev-only tool, such
+  as a benchmark harness, may keep global state.
 - **Wipe from a block of zeros made per call.** Zeroing a `Uint8List` by
   `setRange` from a fresh `Uint8List` of at most 4 KiB, reused in steps,
   beat storing one byte a step 1.7x at 57 bytes, 9x at 1 KiB and 27x at
@@ -353,8 +392,9 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   self-checks its first rows against a reference; paste its output.
 - **A `const` list of 64-bit values is boxed** and up to 5x slower: store
   64-bit tables as 32-bit (high, low) pairs, rebuilt per lookup
-  (`(t[2i] << 32) | t[2i + 1]`: two loads), or in an `Int64List` built at run
-  time (one load) when the input is long enough to pay for it.
+  (`(t[2i] << 32) | t[2i + 1]`: two loads), or better in an `Int64List`
+  built on first use (one load): over built tables, CRC-64 ran 2.5x,
+  Whirlpool 2.1x and Streebog 1.7x faster than over pairs.
 - **A `const` table read through a non-inlined helper** adds a call per
   lookup.
 
@@ -474,6 +514,10 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - **A program shifts ~10% when variants are added** (code layout, type flow):
   compare within one program, alternate the order, and pool several
   processes.
+- **Code placement alone moves a tight loop:** table loops whose code did
+  not change ran 7-90% slower in one build. Compiled on both sides with
+  `--extra-gen-snapshot-options=--align-all-loops`, they matched within
+  1.4%. When a row the change cannot reach moves, compare aligned builds.
 - **Measure the harness:** an empty closure costs ~3 ns; consume results
   cheaply (`.length`), not with an expensive sink (one made a decode read
   15x slower).
@@ -523,6 +567,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   an instrumented scratch copy, and add it as a named test with an external
   expected value. To see which tests reach a line, append
   `throw StateError('PROBE');`, run them, restore, and `diff` the restore.
+- **Prove a change leaves VM code alone by its code, not a benchmark:**
+  compile the whole program AOT before and after with
+  `--extra-gen-snapshot-options=--print-instructions-sizes-to=sizes.json`
+  and compare the size of every function, with the checkout path and the
+  `@digits` suffix of private names normalized. Equal sizes for every
+  function settled a change of `dart2js` pragmas; for any change, the same
+  diff lists the functions it reaches.
 - **Run node and wasm for shared and web code:** `dart test -p node`, then
   `dart test -P wasm` in its own command. A vector test tagged `vm-only`
   makes node green by skipping; run vectors everywhere.
