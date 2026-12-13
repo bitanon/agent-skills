@@ -30,8 +30,7 @@ the lesson.
 3. **Prototype in a scratch file** outside `lib/`: the current code as `v0`,
    the variants, an equality check, then timing, compiled to a native exe
    (JIT ranks differently). A prototype ranks only arithmetic-bound ideas: one
-   that feeds several list types to a loop, or reads tables from lazy
-   globals, measures interface calls instead.
+   that feeds several list types to a loop measures interface calls instead.
 4. **Confirm in the real build**, before and after, with the baseline in a
    `git worktree` (never `git stash`): the whole program, each build measured
    once over pooled processes (microbench's `--full` or `--processes=N`).
@@ -72,13 +71,12 @@ the lesson.
     `Uint8List.fromList([h >>> 56, ...])` builds a growable list first
     (670 to 1270 Mbps at 10 bytes).
   - Per-instance state beats per-call setup, and lets the class stay `const`.
-- **Build a derived table once, on first use.** An `Int64List` of slicing
-  tables built per call (~2 us) paid only for long input: it took 5 MB from
-  5.6 to 14 Gbps but lost 1 KB from 5.6 to 2.2 (break-even ~2 KiB). Held in
-  a `static final` field of a private class, built on first use and never
-  written again, the same tables serve every length: 1 KB went from 6.2 to
-  15 Gbps and 10 bytes from 4.4 to 5.9. Keep it read-only: a global that a
-  call writes is still out.
+- **A derived table is `const`, or built per call past its break-even
+  length.** An `Int64List` of slicing tables built per call (~2 us) paid
+  only for long input: it took 5 MB from 5.6 to 14 Gbps but lost 1 KB from
+  5.6 to 2.2 (break-even ~2 KiB). Held in a `static final` field, the same
+  tables served every length (1 KB went from 6.2 to 15 Gbps), but a field
+  like that is a runtime global, which section 12 rules out.
 - **Don't make a pass just to size the output.** Allocate for the common
   case and fix up the rare one (trim, or recount only when it occurs):
   dropping counting passes made a decoder 2.1x and an encoder 1.3x faster.
@@ -335,14 +333,30 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 
 ## 12. Tables and constants
 
+- **No runtime globals.** A library that applications ship declares no
+  top-level or static variable that is not `const`: no `final`, `var` or
+  `late` one, lazy or not, read-only or not. Each holds memory from its first
+  use until the program exits, in every program that imports the library.
+  Keep tables `const`, state in objects, and a second result in a record or
+  a field. A dev-only tool, such as a benchmark harness, may keep global
+  state.
+- **Wipe from a block of zeros made per call.** Zeroing a `Uint8List` by
+  `setRange` from a fresh `Uint8List` of at most 4 KiB, reused in steps,
+  beat storing one byte a step 1.7x at 57 bytes, 9x at 1 KiB and 27x at
+  64 KiB; `fillRange` was 3-5x slower than that loop. The allocation costs
+  ~18 ns, so below ~56 bytes store 8 zeros a step instead (1.5-1.8x the
+  plain loop from 16 bytes). Zero a `Uint32List` or `Uint64List` as words,
+  8 a step, not through a byte view: no view and no block to allocate made
+  it 4.4-5.4x faster at 8 words and 2.1x at 64, but the block's memmove
+  wins past ~1 KiB of 32-bit or ~4 KiB of 64-bit words (1.55x at 1 MiB).
 - **Generate tables, never type them.** A script that prints the table and
   self-checks its first rows against a reference; paste its output.
 - **A `const` list of 64-bit values is boxed** and up to 5x slower: store
   64-bit tables as 32-bit (high, low) pairs, rebuilt per lookup
   (`(t[2i] << 32) | t[2i + 1]`: two loads), or in an `Int64List` built at run
   time (one load) when the input is long enough to pay for it.
-- **A `const` table read through a non-inlined helper, or a lazy global,**
-  adds a call or an initialization check per lookup.
+- **A `const` table read through a non-inlined helper** adds a call per
+  lookup.
 
 ## 13. Strings and BigInt
 
@@ -386,6 +400,16 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   element of 2^32 + 0x30. Guard with a check the VM folds away,
   `(!_web || x0 * x0 + x1 * x1 < bound)`.
 - `x ~/ d` on operands above 2^31 takes a slow path.
+- **A cast to a generic type is checked on every call,** even at -O4:
+  `out as O` (a type parameter) or `out as List<int>` costs 15-30 ns on a
+  typed list. A generic wrapper made a 3-character UTF-8 encode 2x slower
+  than the function it called (59 ns against 27-30 ns), while an `is` test
+  against a non-generic class cost nothing. When the cast cannot fail, move
+  it alone into a helper marked `@pragma('dart2js:as:trust')` with both
+  prefer-inline pragmas: the wrapper then cost 31 ns. On the whole method
+  the pragma would also trust its input casts; outside the helper they
+  still throw a `TypeError` for a wrong input. The VM still checks the
+  trusted cast, so VM tests prove it holds.
 - **Never `BigInt` in a hot path:** 16-bit limbs that keep every
   intermediate below 2^53 were ~15x faster. A 32x32 -> 64 multiply is four
   16x16 partial products.

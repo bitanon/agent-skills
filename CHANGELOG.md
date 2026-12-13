@@ -1,8 +1,9 @@
 # _next_
 
 The optimize skill measures bounds-check removal on a loop that writes at a
-running position, says where that pragma acts and when it is safe, and
-moves throws out of inlined helpers.
+running position, says where that pragma acts and when it is safe, moves
+throws out of inlined helpers, trusts a safe generic cast on dart2js, and
+rules out runtime globals in a library.
 
 - 📝 **Documentation**
   - `optimize`: `@pragma('vm:unsafe:no-bounds-checks')` made an encoder
@@ -19,6 +20,21 @@ moves throws out of inlined helpers.
   - `optimize`: a throw moved out of a validator inlined several times per
     pass, into a `vm:never-inline` function, made a decode loop 8-22%
     faster.
+  - `optimize`: on dart2js a cast of a typed list to a generic type costs
+    15-30 ns on every call, even at -O4. A cast that cannot fail goes alone
+    into a helper marked `dart2js:as:trust`, so input casts stay checked;
+    that made a generic UTF-8 encode wrapper 1.9x faster.
+  - `optimize`: a library that applications ship declares no top-level or
+    static variable that is not `const`, lazy or read-only ones included;
+    tables stay `const` and state stays in objects. A dev-only tool may
+    keep global state. The advice to hold a derived table in a
+    `static final` field is gone.
+  - `optimize`: wiping a buffer by `setRange` from a block of zeros made
+    per call, at most 4 KiB, was 1.7x faster than a byte loop at 57 bytes,
+    9x at 1 KiB and 27x at 64 KiB; below ~56 bytes, 8 stores a step win.
+    Zeroing a `Uint32List` or `Uint64List` as words, without a byte view,
+    was 4.4-5.4x faster at 8 words and 2.1x at 64, up to ~1 KiB (32-bit)
+    or ~4 KiB (64-bit) words, past which the block wins.
 
 # 0.7.0
 
