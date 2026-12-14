@@ -5,10 +5,13 @@ running position, says where that pragma acts and when it is safe, moves
 throws out of inlined helpers, trusts a safe generic cast on dart2js,
 builds a large derived table on first use instead of keeping it `const`,
 says where bounds-check removal and web inlining pay in hash code, and
-tells code placement from a real change. The benchmark skill pools node
-runs.
+tells code placement from a real change, in tighter wording throughout.
+The benchmark skill pools node runs.
 
 - 📝 **Documentation**
+  - `optimize`: reworded tighter throughout, with the same rules,
+    measurements and section numbers; wiping a typed list now sits in one
+    place, in section 7.
   - `optimize`: `@pragma('vm:unsafe:no-bounds-checks')` made an encoder
     that writes 2 or 4 bytes per element at a running position 1.3-1.4x
     faster from 32 B to 1 MB; its in-range proof is the buffer's
@@ -60,7 +63,9 @@ runs.
   - `optimize`: code placement alone moved unchanged loops 7-90%; builds
     with `--align-all-loops` on both sides matched within 1.4%. Comparing
     `--print-instructions-sizes-to` output of the whole program proves a
-    change leaves VM code alone, and lists the functions a change reaches.
+    change leaves VM code alone, and lists the functions a change reaches;
+    code the program never reaches is compiled away, so such a path is
+    measured in a small program fed from its arguments.
   - `benchmark`: a node comparison runs the compiled program 6 times per
     side and pools them with `microbench pool`, since `--save` and
     `--processes` need a native runtime; a competitor that does not
