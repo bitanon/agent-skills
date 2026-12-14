@@ -1,4 +1,4 @@
-# _next_
+# 0.7.1
 
 The optimize skill measures bounds-check removal on a loop that writes at a
 running position, says where that pragma acts and when it is safe, moves
