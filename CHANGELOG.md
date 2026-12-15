@@ -1,3 +1,14 @@
+# _next_
+
+The release and preflight skills say where CI runs pana.
+
+- 📝 **Documentation**
+  - `release`: a release counts only a passed push run of `test.yml`, not
+    a manual one, and then adds just the beta SDK. pana runs on pushes and
+    pull requests, so the push run is where it must pass.
+  - `preflight`: CI runs pana on every push and pull request, not at
+    release.
+
 # 0.7.1
 
 The optimize skill measures bounds-check removal on a loop that writes at a

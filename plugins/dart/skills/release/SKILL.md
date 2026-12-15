@@ -10,8 +10,9 @@ Pushing tag `vX.Y.Z` runs `.github/workflows/release.yml`:
 1. checks that the tag equals `pubspec.yaml`'s version;
 2. runs `test.yml` with `release: true`: if a push run of `test.yml`
    already passed on the tagged commit, only what a release adds (the beta
-   SDK and `pana --exit-code-threshold 0`); otherwise the usual matrix plus
-   those;
+   SDK); otherwise the usual matrix plus the beta SDK. Only push runs
+   count, not manual ones. `pana --exit-code-threshold 0` runs on pushes
+   and pull requests, so the push run is where it must pass;
 3. publishes to pub.dev via OIDC (irreversible: pub.dev versions are
    immutable);
 4. creates a GitHub release whose notes are the **top CHANGELOG section**.

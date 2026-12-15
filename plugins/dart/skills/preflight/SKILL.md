@@ -30,8 +30,8 @@ commands, add gates, and win where they disagree with this file.
   preflight is not.
 - **Run gate 5 as its own command,** never chained after others: chained, it
   has hung.
-- **pana is not a local gate.** CI runs it at release; don't install or run
-  it here.
+- **pana is not a local gate.** CI runs it on every push and pull request;
+  don't install or run it here.
 - **Scripts:** each `scripts/*.sh` has a `.bat` twin; on Windows use the
   `.bat` or Git Bash. Before the first coverage run on a machine, run
   `sh scripts/globals.sh` once.
