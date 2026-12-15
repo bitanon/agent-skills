@@ -1,4 +1,4 @@
-# _next_
+# 0.7.2
 
 The release and preflight skills say where CI runs pana.
 
