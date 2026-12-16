@@ -1,3 +1,21 @@
+# _next_
+
+The optimize skill keeps a bit reader in locals, measures bounds-check
+removal on entropy coders, makes input a contract excludes harmless
+instead of checking it, and asks for a margin before a choice made on a
+sample sends the whole input down a slower path.
+
+- 📝 **Documentation**
+  - `optimize`: entropy decoders reading their codes from a window in
+    locals, refilled a byte at a time, ran 1.6-1.75x faster than through a
+    reader object.
+  - `optimize`: `@pragma('vm:unsafe:no-bounds-checks')` gave entropy
+    decoders 1.04-1.21x and an entropy encoder 1.1x; tables sized for
+    every value an index can take keep excluded input in bounds without a
+    check.
+  - `optimize`: a costlier candidate that won a sample by 0.2% doubled an
+    encoder's time and lost on the whole input; require a margin.
+
 # 0.7.2
 
 The release and preflight skills say where CI runs pana.

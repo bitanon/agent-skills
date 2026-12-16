@@ -74,6 +74,12 @@ lesson.
 - **Don't make a pass just to size the output.** Allocate for the common
   case and fix up the rare one (trim, or recount only when it occurs):
   dropping counting passes made a decoder 2.1x and an encoder 1.3x faster.
+- **Don't run a costly path on a sample's coin flip.** When a choice made
+  on a sample sends the whole input down a slower path, require a margin:
+  a compressor whose costlier candidate won a 16 KiB sample by 0.2% ran it
+  on the whole block, doubled its encode time and still lost by 28%.
+  Requiring a sixteenth's lead kept every input where that candidate
+  really won (leads of 7-29%) at the same size.
 
 ## 4. Locals, not fields
 
@@ -89,6 +95,13 @@ lesson.
   compression. Locals, a chunked copy (`setRange` for a `Uint8List` chunk,
   a byte loop otherwise) and a compress when the block fills gave 1.6-7x
   across a family of hashes, at every size.
+- **Keep a bit reader in locals, refilled a byte at a time.** Entropy
+  decoders that read each code through a reader object (a position field,
+  up to four byte loads a read) ran 1.6-1.75x slower than a window in
+  locals: the bits above a byte position, refilled a byte at a time to at
+  least 24, so two codes of up to 12 bits decode per refill, and below
+  2^31, so exact on dart2js. Run the window while enough whole bytes
+  remain, then hand the position back to the reader for the last ones.
 
 ## 5. List types and polymorphism
 
@@ -285,11 +298,12 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   (`out[p++]`) into a worst-case buffer 1.3-1.4x from 32 B to 1 MB; in
   hashes and checksums, blocks read in place 1.1-1.47x, S-box tables
   1.17-1.35x, a schedule read through a permutation (`m[s[k]]`) 1.05-1.4x,
-  memory blocks at computed offsets 1.09-1.23x, a checksum loop 1.14-1.64x.
-  Constant indices gained 0-7%. Reads already bounded by a check before the
-  loop gained nothing, nor did serial chains of table lookups where each
-  index comes from the last (a CRC one byte at a time, an S-box round):
-  their latency hides the checks.
+  memory blocks at computed offsets 1.09-1.23x, a checksum loop 1.14-1.64x;
+  entropy decoders indexing tables by the bits they read 1.04-1.21x, and
+  an entropy encoder 1.1x. Constant indices gained 0-7%. Reads already
+  bounded by a check before the loop gained nothing, nor did serial chains
+  of table lookups where each index comes from the last (a CRC one byte at
+  a time, an S-box round): their latency hides the checks.
 
   A wrong index then corrupts memory instead of throwing, so use it only
   with a proof in a comment that holds for every list a caller can pass:
@@ -304,7 +318,12 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
     `0 <= offset <= block.length - 64`);
   - prove each buffer's length from where it is made (the encoder's:
     `width` bytes per element, and no element writes more), since touching
-    the last element checks nothing under the pragma.
+    the last element checks nothing under the pragma;
+  - where the contract excludes some input, make it harmless rather than
+    checking each element: size every table an index can reach for any
+    value (256 entries for a byte), and pad a state table so a symbol
+    without an entry keeps a state in range. Such input then gives wrong
+    output, never an access out of bounds, and the JIT tests prove it.
 
   It acts only in AOT code (JIT keeps every check), so also run the tests
   AOT-compiled: `dart test -p vm -c exe`. It covers the indexing written in
