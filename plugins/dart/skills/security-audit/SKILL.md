@@ -116,6 +116,9 @@ and the risks the owner has already accepted.
   - copies the code makes: a padded or hashed key (an HMAC pad is the key
     XOR a constant), a saved key state, a list copied to clip its values
     to bytes, the UTF-8 bytes of a `String`;
+  - the tag computed to check a message: after a failed check it is the
+    right tag for the forged ciphertext, so whoever reads it can make the
+    forgery pass;
   - a finished hash object: its buffer holds the end of the input, and a
     sponge's state (Keccak, SHA-3) runs backwards to any input shorter
     than one block;
@@ -125,9 +128,10 @@ and the risks the owner has already accepted.
   - a result that keeps the configuration it was made with, key included.
 
   Each message derives what it needs and zeroes its scratch buffers when
-  done, on failure too. The docs say what cannot be wiped: a `String`,
-  copies the garbage collector made, and pages swapped out while the call
-  ran.
+  done, on failure too. A call checks its inputs and limits before it
+  copies a key, so a call it refuses leaves no copy. The docs say what
+  cannot be wiped: a `String`, copies the garbage collector made, and
+  pages swapped out while the call ran.
 - **Time that depends on a secret.** A tag, MAC, hash or key compared
   with `==` or a loop that exits early; a branch, early exit or table
   index that depends on secret data. Compare by OR-ing the differences of
@@ -149,6 +153,15 @@ and the risks the owner has already accepted.
   the tag is checked, a decrypt path where the tag is optional, or a tag
   shorter than the spec allows without a warning. Where a stream must
   release data early, the docs say it is unverified until the end.
+- **Streams cut short.** Dart's default `Converter.bind` closes the sink
+  when the source ends, even after the source sent an error, and by
+  default a listener keeps its subscription through an error: the message
+  gets its last block or tag and passes for whole. A cancel never reaches
+  the sink, so its key and buffers are never zeroed. A converter that
+  holds a key overrides `bind` so that an error or a cancel ends the
+  message unfinished, zeroed and with no tag. A `fuse`d converter and a
+  sink from `startChunkedConversion` end only at `close()`; the docs say
+  so.
 - **Key and nonce out of step.** A MAC key made once but used after the
   nonce changed; a tag that does not cover the AAD or the lengths.
 - **Different from the references.** Output differs from the reference
@@ -165,6 +178,22 @@ and the risks the owner has already accepted.
   `>>>` on a length of 2^32 or more keeps only its low 32 bits. Sweep
   every decoder with values 2^32 above and below valid ones on
   JavaScript, and compare with the VM.
+
+  An optimized build (`dart2js -O4`, the default of a Flutter web
+  release) drops index checks: a read past a typed list gives
+  `undefined`, and `x ^ undefined` is `x`. So a keystream loop whose
+  length lost its high bits passes the rest of the message through as
+  plaintext, with no error. Before any read, refuse a call or stream
+  chunk whose length, or a length made from it (rounded up to a block,
+  plus a tag), reaches 2^32. A fake list whose `length` is 2^32 or more
+  and whose reads throw tests that without allocating 4 GiB.
+- **Bounds checks removed on the VM.** A function marked
+  `vm:unsafe:no-bounds-checks` corrupts memory on a bad index instead of
+  throwing, in AOT code only. The pragma stays in effect where the
+  function is inlined into a caller without it, and covers a `List<int>`
+  parameter that the whole program passes only one list class. Check
+  each against the proof in its comment for every caller and every list
+  type, and run its tests AOT-compiled (`dart test -p vm -c exe`).
 - **Byte stores on WebAssembly.** A store of a value outside 0..255
   through a `Uint8List` view of a wider buffer may not truncate. Mask with
   `& 0xFF`.

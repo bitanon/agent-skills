@@ -15,6 +15,15 @@
   - `optimize`: node's coarse clock was dart2js's `Stopwatch`, which falls
     back to `Date.now()` without a `window`; a wrapper that sets `window`
     gives 1 µs steps.
+  - `security-audit`: streams cut short by a source error or a cancel
+    under Dart's default `Converter.bind`; the tag computed to check a
+    message, and a key copied before a call's checks, as secrets left
+    behind; at `dart2js -O4` a read past a typed list gives `undefined`,
+    which leaves plaintext unencrypted after a length wraps; and a review
+    item for `vm:unsafe:no-bounds-checks` functions.
+  - `optimize`: `vm:unsafe:no-bounds-checks` follows a marked function
+    where it is inlined into a caller without the pragma, and covers a
+    `List<int>` parameter that receives only one list class.
 
 # 0.7.3
 

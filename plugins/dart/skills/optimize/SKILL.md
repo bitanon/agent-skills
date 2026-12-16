@@ -339,8 +339,12 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   the marked function and the SDK list methods it calls (`[]`, typed lists,
   `codeUnitAt`), not code inlined from elsewhere: mark each function that
   indexes, prefer-inline helpers too; one that only calls others gains
-  nothing. dart2js and dart2wasm ignore it; `vm:align-loops` changed
-  nothing.
+  nothing. It does follow the marked function where it is inlined into a
+  caller without the pragma, and it covers a `List<int>` parameter that
+  the whole program passes only one list class; with two classes, each
+  class's own `[]` still checks. So the proof must hold for every caller
+  and every list type, not only the ones a test passes. dart2js and
+  dart2wasm ignore it; `vm:align-loops` changed nothing.
 - **Move throws out of inlined helpers** into a
   `@pragma('vm:never-inline')` function that returns `Never`: a validator
   inlined several times per loop pass, each copy building a
