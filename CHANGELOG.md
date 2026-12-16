@@ -1,3 +1,11 @@
+# _next_
+
+- 📝 **Documentation**
+  - `optimize`: a loop function inlined into only some callers runs from
+    several addresses; kept out of line with `vm:never-inline`, a timing
+    loop needed `vm:align-loops` to keep its speed (1.54 ns a pass against
+    1.36), and `vm:unsafe:no-interrupts` gained nothing.
+
 # 0.7.3
 
 The optimize skill keeps a bit reader in locals, measures bounds-check

@@ -214,6 +214,15 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   inlined (4% slower without the pragma). Divisions by a constant argument
   fold to multiplies: +8% at 32 bytes, a few percent lost at large sizes.
   Measure each side.
+- **A small loop function may be inlined into some callers and not
+  others,** so the same loop runs from several addresses. Compare code
+  sizes (section 16) to see it. `@pragma('vm:never-inline')` leaves one
+  copy, but at an address that decides its speed: a timing loop calling one
+  method per pass took 1.54 ns a pass out of line, against 1.35 inlined;
+  adding `@pragma('vm:align-loops')` brought it back to 1.36. Where a loop
+  body does real work, aligning it changed nothing (section 11).
+  `@pragma('vm:unsafe:no-interrupts')`, which drops the check at each loop
+  pass, gained nothing measurable there either.
 
 ## 9. Arithmetic
 
