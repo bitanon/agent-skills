@@ -1,4 +1,4 @@
-# _next_
+# 0.7.4
 
 - 📝 **Documentation**
   - `optimize`: a loop function inlined into only some callers runs from
