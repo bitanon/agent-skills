@@ -156,20 +156,15 @@ saved runs again without measuring.
 
 **Web-only code** (a 32-bit twin, a JS-specific branch): the VM numbers say
 nothing about it, so measure it on node (`--target=wasm` for dart2wasm);
-otherwise skip node. On node a program measures in one process
-(`--processes` and `--baseline` need a native runtime), and V8 can put a
-whole process in a slow mode. So save a run per side and compare them with
-`diff`, then repeat both sides, alternating, for 3 to 6 runs a side; a
-change counts only when every pair shows it:
+otherwise skip node. V8 can put a whole process in a slow mode, so pool at
+least 6 processes a side: run the B2 commands on both sides with
+`--target=js --processes=6`. The runner runs the program once per process
+and pools their samples, and `--baseline` compares as on the VM. This needs
+microbench 0.10.3 or later (`dart pub upgrade microbench`); before it, a
+web program measured in one process and refused `--baseline`.
 
-```sh
-(cd ../<repo>-baseline && dart run microbench --target=js --save=../<repo>/build/before-1.jsonl benchmark/<name>.dart)
-dart run microbench --target=js --save=build/after-1.jsonl benchmark/<name>.dart
-dart run microbench diff build/before-1.jsonl build/after-1.jsonl
-```
-
-Keep the baseline worktree until the last run. A competitor whose package
-does not compile to JS goes out of the program, on both sides.
+A competitor whose package does not compile to JS goes out of the program,
+on both sides.
 
 A standalone scratch harness only ranks ideas (the full AOT build inlines
 differently); the before/after table comes from the repository's files. The

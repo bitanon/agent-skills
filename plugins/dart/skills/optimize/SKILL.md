@@ -529,9 +529,10 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   not change ran 7-90% slower in one build; compiled on both sides with
   `--extra-gen-snapshot-options=--align-all-loops`, they matched within
   1.4%. When a row the change cannot reach moves, compare aligned builds.
-- **Measure the harness:** an empty closure costs ~3 ns. Consume results
-  cheaply (`.length`), not with an expensive sink (one made a decode 15x
-  slower).
+- **Measure the harness:** an empty closure benchmark costs ~1.3 ns a run
+  in AOT code (microbench 0.10.3 and later; ~2.4 ns before). Consume
+  results cheaply (`.length`), not with an expensive sink (one made a
+  decode 15x slower).
 - **Constant inputs hide data-dependent branches:** repeating one 1 KB
   message let the branch predictor learn a multiply's 8K-branch pattern
   (306 Mbps, against 194 over 16 rotating messages). Input that cycles its
