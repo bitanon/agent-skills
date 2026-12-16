@@ -31,9 +31,9 @@ file covers the touched code. Refreshing BENCHMARK.md: part C.
 - **Output goes to `build/`** or a scratch directory, never to tracked
   files. BENCHMARK.md changes only under part C.
 - **Options** every file takes: `--quick` while iterating, `--full` for
-  numbers to compare, `--verify` (the rows of each group return the same
-  output), `--filter='<Title> / <Name> /'` (a regex over
-  `title / name / library`), `--save` and `--baseline`.
+  numbers to compare, `--verify` (the rows of each suite return the same
+  output), `--filter='<Title> / <Suite> /'` (a regex over
+  `title / suite / row`), `--save` and `--baseline`.
 
 ## A. Add a benchmark
 
@@ -64,11 +64,11 @@ Copy the closest file the notes list, then:
   and `--verify` can compare rows. Where two libraries differ only in a
   default that costs the same (a start counter, a padding flag), pass the
   other value so the outputs match.
-- **`main`** measures one table with `measureSizes`, in a group named as in
-  the README, with the rows of its group in `benchmark.dart` in the same
+- **`main`** measures one table with `measureSizes`, in a suite named as in
+  the README, with the rows of its suite in `benchmark.dart` in the same
   order, **this package's row first** (the baseline of every ratio):
   ```dart
-  void main(List<String> args) => runMain(args, () async {
+  Future<void> main(List<String> args) => microbench(args, () async {
         await measureSizes('<Display Name>', {
           '<Display Name>': (size) => [
                 PackageBenchmark(size),
@@ -86,8 +86,8 @@ Copy the closest file the notes list, then:
 ### A2. Register it in `benchmark/benchmark.dart`
 
 - `import '<name>.dart' as <name>;` next to the others.
-- A `"<Display Name>": (size) => [...]` group in the matching map, next to
-  its family, **this package's row first**. Keep the closures: a group is
+- A `"<Display Name>": (size) => [...]` suite in the matching map, next to
+  its family, **this package's row first**. Keep the closures: a suite is
   built only when its column is measured, so other inputs don't stay alive.
 - A new package: a `- **Name** : https://pub.dev/packages/...` line in
   `writeHeaders()`, and a `dev_dependencies` entry (never `dependencies`)
@@ -156,22 +156,20 @@ saved runs again without measuring.
 
 **Web-only code** (a 32-bit twin, a JS-specific branch): the VM numbers say
 nothing about it, so measure it on node (`--target=wasm` for dart2wasm);
-otherwise skip node. `--save`, `--baseline` and `--processes` need a native
-runtime, and one node process can land in a slow mode. So run the program
-once per side to compile it, with its options built in, then run the
-compiled program 6 times per side, alternating sides, and pool each side's
-JSON lines:
+otherwise skip node. On node a program measures in one process
+(`--processes` and `--baseline` need a native runtime), and V8 can put a
+whole process in a slow mode. So save a run per side and compare them with
+`diff`, then repeat both sides, alternating, for 3 to 6 runs a side; a
+change counts only when every pair shows it:
 
 ```sh
-dart run microbench --target=js --format=json --quick benchmark/<name>.dart
-node build/microbench/<name>.run.cjs > <side>-1.jsonl   # and -2 to -6
-dart run microbench pool --save=<side>.jsonl <side>-1.jsonl ...
-dart run microbench diff before.jsonl after.jsonl
+(cd ../<repo>-baseline && dart run microbench --target=js --save=../<repo>/build/before-1.jsonl benchmark/<name>.dart)
+dart run microbench --target=js --save=build/after-1.jsonl benchmark/<name>.dart
+dart run microbench diff build/before-1.jsonl build/after-1.jsonl
 ```
 
-Copy `build/microbench/<name>.*` aside between the sides. A competitor
-whose package does not compile to JS goes out of the program, on both
-sides.
+Keep the baseline worktree until the last run. A competitor whose package
+does not compile to JS goes out of the program, on both sides.
 
 A standalone scratch harness only ranks ideas (the full AOT build inlines
 differently); the before/after table comes from the repository's files. The
@@ -226,7 +224,7 @@ lscpu | grep 'Model name'                                   # Linux
   `> Measured on` line** (the kept cells come from it): measure just those.
   Compile the suite as the script does and run it with the script's options
   plus `--filter=REGEX --update=<the run it saved>`: microbench measures the
-  matching groups whole, keeps the other cells, writes the whole
+  matching suites whole, keeps the other cells, writes the whole
   BENCHMARK.md and saves the merged run back. Then re-embed it. If
   microbench refuses or cannot read the saved run, run the full script.
 - **Anything else:** measurement only. Never commit BENCHMARK.md or the
@@ -241,12 +239,12 @@ Then check the diff of BENCHMARK.md:
   that now encodes its `String`), and rows that read a `String`'s
   `codeUnits` time the reads more than the algorithm (checksums ran 7-17x
   slower than on a `Uint8List`).
-- Judge a move against the peer rows of its group, whose code did not
+- Judge a move against the peer rows of its suite, whose code did not
   change: when the SDK changed between the runs (microbench `diff` warns),
   a move no bigger than theirs is the SDK or the machine.
-- Rerun a group for a reason (its benchmark changed, a cell is suspect),
+- Rerun a suite for a reason (its benchmark changed, a cell is suspect),
   never to turn losses into wins: rerunning only lost cells and keeping
-  the flips biases the table. Measure whole groups and keep what they give.
+  the flips biases the table. Measure whole suites and keep what they give.
 - Bars, winner marks and ratios are generated; never hand-edit them.
 - Re-embed only with the tool the notes name, never by hand.
 - Never mix runs from different machines in one BENCHMARK.md.

@@ -5,6 +5,13 @@
     several addresses; kept out of line with `vm:never-inline`, a timing
     loop needed `vm:align-loops` to keep its speed (1.54 ns a pass against
     1.36), and `vm:unsafe:no-interrupts` gained nothing.
+  - `benchmark`: written for microbench 0.10: `microbench(args, ...)` and
+    suites instead of `runMain` and groups, and web-only code measured as
+    one saved run per side compared with `diff`, repeated, since
+    `microbench pool` is gone and node runs in one process.
+  - `optimize`: node's coarse clock was dart2js's `Stopwatch`, which falls
+    back to `Date.now()` without a `window`; a wrapper that sets `window`
+    gives 1 µs steps.
 
 # 0.7.3
 

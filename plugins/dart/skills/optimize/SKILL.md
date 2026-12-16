@@ -467,9 +467,14 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   ran fast or 2x slow per process (concurrent OSR), and unrolling further
   made V8 refuse to optimize the function (10x slower). Run node benchmarks
   in 6+ processes; keep the loop in web-only code.
-- **Node's clock is coarse:** time at least ~200 ms per measurement
-  (shorter runs gave a fake 7% regression). A compiled JS `main(args)` gets
-  no arguments: pass options with `dart compile js -Dname=value`.
+- **dart2js's `Stopwatch` steps by 1 ms on node:** it reads
+  `performance.now()` only through a browser's `window` and otherwise falls
+  back to `Date.now()`, so short measurements are off (one gave a fake 7%
+  regression). Load the compiled program from a wrapper that sets
+  `globalThis.window = globalThis` first (microbench's runner does) for
+  1 µs steps, or time at least ~200 ms per measurement. A compiled JS
+  `main(args)` gets no arguments: pass options with
+  `dart compile js -Dname=value`.
 - **Plain Node 20 has no `self`:** a compiled program that reaches
   `Random.secure()` crashes under `node`, while tests pass (the test runner
   defines `self`). Benchmark with explicit seeds and nonces.
