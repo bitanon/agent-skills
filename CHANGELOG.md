@@ -1,4 +1,4 @@
-# _next_
+# 0.7.3
 
 The optimize skill keeps a bit reader in locals, measures bounds-check
 removal on entropy coders, makes input a contract excludes harmless
