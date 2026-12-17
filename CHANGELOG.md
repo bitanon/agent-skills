@@ -1,3 +1,27 @@
+# _next_
+
+- 📝 **Documentation**
+  - `optimize`: field arithmetic over limbs: masked carries on
+    non-negative limbs in an `Int64List` (9%), fused passes over the limbs
+    (13-15%), a large multiply inlined into its loop (7% slower), passes as
+    loops (1.1-2.9% slower), a one-step helper called with constant
+    indices compiling to the same code as the steps written out, and
+    `vm:unsafe:no-bounds-checks` gaining 7.5-9% on constant indices.
+  - `optimize`: a set literal outside `const` built per call (48 ns
+    against 14 for a length check), returning an OR instead of a caller's
+    zero scan, plain lists for a shared block function, cold wipe code out
+    of line, cipher data points for `vm:unsafe:no-bounds-checks`, and
+    quick-run regressions to confirm with standard runs.
+  - `optimize`: an element of a `List<Int64List>` passed to a hot function
+    grows its code for every caller; a table built on first use is timed by
+    first calls in fresh processes and built with one shared inversion; a
+    `const` table of small integers reads 6.6% slower than an `Int64List`.
+  - `optimize`: `vm:unsafe:no-bounds-checks` on a CBC-MAC loop around a
+    block cipher call gained nothing.
+  - `security-audit`: on JavaScript, refuse every input of the caller's
+    length at 2^32, not only the message: unchecked associated data was
+    MACed only in part, and a change to it still opened.
+
 # 0.7.4
 
 - 📝 **Documentation**

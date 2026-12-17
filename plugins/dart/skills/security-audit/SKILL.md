@@ -185,8 +185,13 @@ and the risks the owner has already accepted.
   length lost its high bits passes the rest of the message through as
   plaintext, with no error. Before any read, refuse a call or stream
   chunk whose length, or a length made from it (rounded up to a block,
-  plus a tag), reaches 2^32. A fake list whose `length` is 2^32 or more
-  and whose reads throw tests that without allocating 4 GiB.
+  plus a tag), reaches 2^32. Refuse every other input of the caller's
+  length the same way, not only the message: an AEAD that checked only
+  its message took 2^32 + 17 bytes of associated data, MACed one block of
+  it where 2^28 were due, through a view sized by `>>> 2`, and still
+  opened after a change to a byte in the middle. A fake list whose
+  `length` is 2^32 or more and whose reads throw tests each input without
+  allocating 4 GiB.
 - **Bounds checks removed on the VM.** A function marked
   `vm:unsafe:no-bounds-checks` corrupts memory on a bad index instead of
   throwing, in AOT code only. The pragma stays in effect where the

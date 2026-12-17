@@ -65,8 +65,15 @@ lesson.
     at 10 bytes;
   - `Uint8List.fromList(constList)` of 192 elements took ~790 ns
     (`setRange` and `setAll` the same), a plain loop 107 ns; 8 are fine;
+  - a set literal outside a `const` context is built on every call: a
+    length check and copy, `validateLength(name, key, {32})`, took 48 ns,
+    24 with `const {32}` and 14 with `key.length != 32`;
   - per-instance state beats per-call setup and lets the class stay
     `const`.
+- **Return what the caller would scan for.** A function that packs its
+  output from words can return their OR, so the caller's all-zero test
+  costs one instruction, not a pass over the bytes (23 ns as a 32-byte
+  loop, 8 written out).
 - **Build a derived table once, not per call** (section 12). Slicing tables
   built per call into an `Int64List` (~2 us) took 5 MB from 5.6 to 14 Gbps
   but 1 KB from 5.6 to 2.2 (break-even ~2 KiB); built on first read into a
@@ -116,6 +123,17 @@ lesson.
   block-cipher mode reading its message byte by byte fell to 0.87x when
   only other files changed. Reading the input once and working on words
   (section 6) was 1.2-1.3x faster and stable.
+- **Pass a shared core only plain lists.** One block-cipher mode that gave
+  the block function shared by every mode a view of its message made that
+  function polymorphic, and every mode benchmarked after it slowed down.
+  Copying each block into a plain `Uint32List(4)` took the geomean of 42
+  cells from +1.1% to -2.3% against the previous release.
+- **An element of a list of lists has no known class.** A run-once table
+  builder that passed a field multiply an `Int64List` taken from a
+  `List<Int64List>` made that multiply 9% larger in machine code (2028 to
+  2204 bytes) and the square 3%, for every caller, the hot ones too. Flat
+  buffers read at an offset, copied into lists the builder made with
+  `Int64List(10)` before each call, restored both.
 - **Keep different list classes in different loops:** one loop over a
   `List<int>` field holding either a `const` table or a generated
   `Uint32List` ran 2.83 Gbps; a loop per class, 3.77.
@@ -214,6 +232,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   inlined (4% slower without the pragma). Divisions by a constant argument
   fold to multiplies: +8% at 32 bytes, a few percent lost at large sizes.
   Measure each side.
+- **A large function inlined into a hot loop can lose:** inlining a 2 KB
+  field multiply and a 1.3 KB square into the loop that calls them nine
+  times a step made an elliptic-curve ladder 7% slower.
+- **Keep cold code out of line:** wipe loops and per-message `erase()`
+  methods marked `vm:never-inline` cost no speed; inlined, they made a
+  decrypt function 4x and a stream-chunk function 7x larger, and a program
+  with every AEAD 57 KB larger.
 - **A small loop function may be inlined into some callers and not
   others,** so the same loop runs from several addresses. Compare code
   sizes (section 16) to see it. `@pragma('vm:never-inline')` leaves one
@@ -254,9 +279,20 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   ```
 
   **Prove the fix-up bound; don't loop.** A `while` hides a missing proof.
+- **Carry non-negative limbs with a mask.** `h1 += h0 >> 26; h0 &= mask`
+  (3 operations) in place of a rounded carry
+  (`c = (h0 + 2^25) >> 26; h1 += c; h0 -= c << 26`, 5) gave a 10-limb field
+  arithmetic 6% in a prototype, and limbs in an `Int64List` instead of an
+  `Int32List` 3%; together they made an elliptic-curve ladder 9% faster,
+  its squares 23%. Masked limbs grow to twice the rounded size: prove that
+  every sum of products stays below 2^63 by an interval analysis of the
+  whole data flow, repeated until the ranges stop growing. A limb that can
+  go negative still carries with `>>`, never `>>>`.
 - **Several steps a pass (wavefront):** applying two or three steps to each
   value while it is in a register saves loads, stores and bounds checks and
-  overlaps dependency chains (+30% with 2 steps, +50-75% with 3).
+  overlaps dependency chains (+30% with 2 steps, +50-75% with 3). Fusing
+  the 11 passes over the limbs in a ladder step (swaps, additions and
+  subtractions, a small multiply) into 3 made the ladder 13-15% faster.
 - **Maximize bits per operation** under the exactness limit
   (`s + bitLength(L) <= 63`), then back off one bit: at the limit, one
   encoder ran at 2/3 speed. Schedule an odd, empty step where there is no
@@ -268,7 +304,9 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   never stash one in a top-level variable.
 - **Tried and lost:** a reciprocal through `double`; a branchless fix-up
   where the branch is predictable; a sum of products instead of Horner's
-  rule for 5 digits.
+  rule for 5 digits; multiplying each output limb's wrapped terms by 19
+  instead of the scaled inputs (`19 * g1`) once, to keep fewer values live
+  (4% slower).
 
 ## 10. Masks and truncation
 
@@ -296,7 +334,11 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   hash from 783 to 1030 Mbps; two rounds per pass in a 4-word cipher round
   gave +4-6%.
 - **Write fixed step sequences out** with constant shifts and indices
-  instead of table-driven loops: 1.93 to 2.18 Gbps.
+  instead of table-driven loops: 1.93 to 2.18 Gbps. Ten-step passes over
+  field limbs cost 1.1-2.9% of an elliptic-curve ladder as loops, and
+  10-14 ns a pass run once a call. A `vm:prefer-inline` helper for one
+  step, called with constant indices, compiles to the same code as the
+  steps written out (equal function sizes, section 16).
 - **Let the compiler prove indices in range:** touching the last element
   once before the loop (`w[63]`) and bounding the loop so `i + 7` is in
   range removed bounds checks (+4%).
@@ -309,10 +351,18 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   1.17-1.35x, a schedule read through a permutation (`m[s[k]]`) 1.05-1.4x,
   memory blocks at computed offsets 1.09-1.23x, a checksum loop 1.14-1.64x;
   entropy decoders indexing tables by the bits they read 1.04-1.21x, and
-  an entropy encoder 1.1x. Constant indices gained 0-7%. Reads already
-  bounded by a check before the loop gained nothing, nor did serial chains
-  of table lookups where each index comes from the last (a CRC one byte at
-  a time, an S-box round): their latency hides the checks.
+  an entropy encoder 1.1x. In ciphers, after one check of the round keys
+  and the block: AES block functions 5-12% in every mode (each ~15%
+  smaller), Twofish 4-7% (8 independent S-box lookups a half-round), a
+  4-bit-table GHASH multiply another 8-13% (each site ~25% smaller), and
+  keystream rounds 1-9%. Constant indices gained 0-9% (7.5-9% over the
+  10-limb `Int64List`s of a field arithmetic). Reads already bounded by a
+  check before the loop gained nothing, nor did serial chains of table
+  lookups where each index comes from the last (a CRC one byte at a time,
+  an S-box round, Blowfish's F-function): their latency hides the checks.
+  Nor did a CBC-MAC loop around a block cipher call that has the pragma
+  itself (-1.9% to +2.3%, within noise). A lattice base multiply ran 0-5%
+  slower with it.
 
   A wrong index then corrupts memory instead of throwing, so use it only
   with a proof in a comment that holds for every list a caller can pass:
@@ -392,9 +442,21 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   follows from the S-box and the linear map: 256 bytes and 64 matrix rows
   for Streebog, three 16-entry mini-boxes for Whirlpool. The typed list
   beat the `const` list it replaced even for 16- and 32-bit entries (CRC-16
-  1.11-1.26x, CRC-32 up to 1.09x). Don't inline the builder: it runs once,
-  and 16 inlined copies made one program 19 KiB larger. Small tables, and
-  tables that follow from no rule (bcrypt's digits of pi), stay `const`.
+  1.11-1.26x, CRC-32 up to 1.09x), and for 26-bit field limbs read 15,360
+  times a call (6.6%): each read of a `const List<int>` checks and untags a
+  small integer. Don't inline the builder: it runs once, and 16 inlined
+  copies made one program 19 KiB larger. Small tables, and tables that
+  follow from no rule (bcrypt's digits of pi), stay `const`.
+- **Count the calls a table built on first use needs to pay back, then cut
+  its build.** A fixed-base table for an elliptic-curve multiply cut each
+  call from 65.6 to 24.7 µs, but the first call of a fresh process took
+  406 µs, against 86 µs for the old method's own first call. Building all
+  256 entries in projective coordinates and taking them to affine with one
+  shared inversion, instead of one per row of 8, cut the build from 321 to
+  166 µs and the first call to 255 µs: the table pays from the 6th call
+  instead of the 9th. Compare first calls in fresh processes, not with the
+  old method's steady state, and say the break-even where the table goes
+  in.
 - **Declare no other global** in a library that applications ship: no
   `var`, no `late` without `final`, no `final` that caches a result, a
   buffer or state between calls. Keep state in objects and a second result
@@ -526,7 +588,11 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   call before measuring, and verify in a separate exe (verifying with other
   list types makes the timed program polymorphic).
 - **A small exe can invert a short-input result** (6% slower alone, 5%
-  faster in the full suite): decide short inputs in the full program.
+  faster in the full suite): decide short inputs in the full program. Two
+  pragmas that each won 2-5% read 15-24% slower together at 32 bytes and
+  1 KiB in a one-file benchmark, and 1-4% faster in the full program.
+- **Confirm a quick-run regression with standard runs:** two modes read
+  7-23% slower once in a quick A/B, and 4-11% faster in standard runs.
 - **Adding variants shifts a program ~10%** (code layout, type flow):
   compare within one program, alternate the order and pool processes.
 - **Code placement alone moves a tight loop:** table loops whose code did
