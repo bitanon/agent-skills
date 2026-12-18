@@ -44,6 +44,8 @@ commands, add gates, and win where they disagree with this file.
   ints, 32-bit bitwise ops, `1 << 31` and up), in the test as well as in
   `lib/`, or a store through a typed-data view on wasm, which does not
   truncate. Fix the code; tag a test VM-only only when it genuinely is.
+- **Fails only on the lowest SDK in CI:** run that test file with that SDK
+  in a scratch folder, as the `testing` skill describes.
 - **coverage:** `lib/` stays at 100% line coverage. `check_coverage.dart`
   lists every uncovered line; close each one as the `testing` skill
   describes.

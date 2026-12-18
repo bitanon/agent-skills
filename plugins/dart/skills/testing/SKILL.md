@@ -139,6 +139,15 @@ ints, 32-bit bitwise operations, stores through typed-data views that do not
 truncate on wasm): a failure on one platform only is a real bug until shown
 otherwise, in the test or in `lib/`.
 
+CI also runs the lowest SDK the package supports, where an SDK routine
+used for expected values can be wrong: `BigInt.modPow` on Dart 3.0.7 gave
+wrong powers for 804 of 1,224 cases modulo a 384-bit prime, (p - 1)^(p - 2)
+among them, and none on 3.14, so a test passed locally and failed only in
+that job. Build expected values from the plainest operations (`*` and `%`
+in a square-and-multiply loop). Run a failure seen only on an old SDK with
+that SDK, downloaded from `storage.googleapis.com/dart-archive` into a
+scratch folder.
+
 ## Close coverage
 
 Coverage is collected on the VM only. Performance comes first: never slow

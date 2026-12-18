@@ -1,23 +1,47 @@
 # _next_
 
+The skills add what elliptic-curve, key-agreement and AES-mode work
+measured, compile both sides of every benchmark A/B with aligned loops,
+and watch the CI run of the pushed commit itself.
+
+- 🐛 **Fixes**
+  - `release`: the CI watch takes the run of the pushed commit by its full
+    SHA. The newest run of the branch, which it took before, can still be
+    the previous commit's right after a push.
 - 📝 **Documentation**
-  - `optimize`: field arithmetic over limbs: masked carries on
-    non-negative limbs in an `Int64List` (9%), fused passes over the limbs
-    (13-15%), a large multiply inlined into its loop (7% slower), passes as
-    loops (1.1-2.9% slower), a one-step helper called with constant
-    indices compiling to the same code as the steps written out, and
-    `vm:unsafe:no-bounds-checks` gaining 7.5-9% on constant indices.
-  - `optimize`: a set literal outside `const` built per call (48 ns
-    against 14 for a length check), returning an OR instead of a caller's
-    zero scan, plain lists for a shared block function, cold wipe code out
-    of line, cipher data points for `vm:unsafe:no-bounds-checks`, and
-    quick-run regressions to confirm with standard runs.
-  - `optimize`: an element of a `List<Int64List>` passed to a hot function
-    grows its code for every caller; a table built on first use is timed by
-    first calls in fresh processes and built with one shared inversion; a
-    `const` table of small integers reads 6.6% slower than an `Int64List`.
-  - `optimize`: `vm:unsafe:no-bounds-checks` on a CBC-MAC loop around a
-    block cipher call gained nothing.
+  - `optimize`, arithmetic: masked carries on non-negative limbs in an
+    `Int64List` (9%), fused passes over the limbs (13-15%), a large
+    multiply inlined into its loop (7% slower), passes as loops (1.1-2.9%
+    slower), a one-step helper with constant indices compiling to the
+    steps written out, the Montgomery arithmetic of a fixed modulus written
+    out by a script (a 384-bit multiply 451 to 73 ns), a sliding window over
+    a public exponent, a doubling formula of its own, and a reciprocal made
+    once per call for a divisor fixed for the call (297 to 175 µs).
+  - `optimize`, costs: a set literal outside `const` built per call (48 ns
+    against 14 for a length check), a typed list costing by the bytes it
+    zeroes, a `const` table of small integers 6.6% slower than an
+    `Int64List`, and an element of a `List<Int64List>` growing a hot
+    function's code for every caller; returning an OR instead of a
+    caller's zero scan; plain lists for a shared block function; cold
+    wipe code and throws out of line.
+  - `optimize`, tables: fixed-base tables with signed digits (a key 0.85 to
+    0.25 ms), timed by first calls in fresh processes and built with one
+    shared inversion.
+  - `optimize`: the `vm:unsafe:no-bounds-checks` measurements as one table,
+    with ciphers, constant indices, written-out modular arithmetic behind
+    one range check of its offsets, and a CBC-MAC loop that gained
+    nothing. The benchmarking procedure moved to `benchmark`.
+  - `benchmark`: both sides of an A/B compiled with `--align-all-loops`
+    and run as exes, quick-run regressions confirmed by standard runs, a
+    peer row's regression read as noise or placement, and what an
+    `--update` may change.
+  - `testing`, `bug-fix`, `preflight`: CI's lowest SDK can get a reference
+    value wrong (`BigInt.modPow` on Dart 3.0.7, 804 of 1,224 powers), so
+    expected values come from `*` and `%`, and a failure seen only there
+    runs with that SDK.
+  - `commit-and-changelog`: the status read again just before committing,
+    part of the work committed through an index of its own, and a
+    force-push with a lease.
   - `security-audit`: on JavaScript, refuse every input of the caller's
     length at 2^32, not only the message: unchecked associated data was
     MACed only in part, and a change to it still opened.

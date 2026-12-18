@@ -95,12 +95,19 @@ upstream and downstream.
    instead of repeating the matrix:
    ```sh
    git push origin <branch>
-   gh run watch "$(gh run list --workflow=test.yml --branch <branch> --limit 1 --json databaseId -q '.[0].databaseId')" --exit-status
+   sha=$(git rev-parse HEAD)
+   run=$(gh run list --workflow=test.yml --commit "$sha" --limit 1 --json databaseId -q '.[0].databaseId')
+   gh run watch "$run" --exit-status
    ```
+   A push's run is listed a few seconds after the push: repeat the
+   `gh run list` until it gives an id. Never take the newest run of the
+   branch, which can still be the previous commit's. `--commit` needs the
+   full SHA; a short one matches nothing.
 7. **Tag and watch the release:**
    ```sh
    git tag vX.Y.Z && git push origin vX.Y.Z
-   gh run watch "$(gh run list --workflow=release.yml --limit 1 --json databaseId -q '.[0].databaseId')" --exit-status
+   run=$(gh run list --workflow=release.yml --commit "$sha" --limit 1 --json databaseId -q '.[0].databaseId')
+   gh run watch "$run" --exit-status
    ```
    - Fails **before** publish: fix on the branch and release a new patch
      version. Don't re-tag.

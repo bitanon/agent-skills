@@ -30,9 +30,9 @@ lesson.
    differently). It ranks only arithmetic-bound ideas: fed several list
    types, it measures interface calls.
 4. **Confirm in the real build** against a baseline `git worktree` (never
-   `git stash`), each build measured once over pooled processes
-   (microbench's `--full` or `--processes=N`): the whole program inlines
-   and types differently from a prototype.
+   `git stash`), both sides compiled with aligned loops and each measured
+   once over pooled processes, as the `benchmark` skill's part B says: the
+   whole program inlines and types differently from a prototype.
 5. **Prove identical output** (section 16), then run the repo's gates.
 
 ## 2. What things cost on the VM
@@ -69,7 +69,11 @@ lesson.
     length check and copy, `validateLength(name, key, {32})`, took 48 ns,
     24 with `const {32}` and 14 with `key.length != 32`;
   - per-instance state beats per-call setup and lets the class stay
-    `const`.
+    `const`;
+  - a new typed list costs by the bytes it zeroes, not by the count of
+    lists: three lists of a key took 12.7 ns and one list of 124 words
+    19 ns, so merging them saved nothing, and growing one to 60 words cost
+    3-8 ns a key.
 - **Return what the caller would scan for.** A function that packs its
   output from words can return their OR, so the caller's all-zero test
   costs one instruction, not a pass over the bytes (23 ns as a 32-byte
@@ -235,10 +239,15 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - **A large function inlined into a hot loop can lose:** inlining a 2 KB
   field multiply and a 1.3 KB square into the loop that calls them nine
   times a step made an elliptic-curve ladder 7% slower.
-- **Keep cold code out of line:** wipe loops and per-message `erase()`
-  methods marked `vm:never-inline` cost no speed; inlined, they made a
-  decrypt function 4x and a stream-chunk function 7x larger, and a program
-  with every AEAD 57 KB larger.
+- **Keep cold code out of line,** in a `@pragma('vm:never-inline')`
+  function. Wipe loops and per-message `erase()` methods there cost no
+  speed; inlined, they made a decrypt function 4x and a stream-chunk
+  function 7x larger, and a program with every AEAD 57 KB larger. A throw
+  goes in one that returns `Never`: a validator was inlined several times
+  per loop pass, each copy building a `FormatException` with an
+  interpolated message, and moving the throws out made its decode loop
+  8-22% faster. On a function the VM already kept out of line, the pragma
+  changed nothing.
 - **A small loop function may be inlined into some callers and not
   others,** so the same loop runs from several addresses. Compare code
   sizes (section 16) to see it. `@pragma('vm:never-inline')` leaves one
@@ -260,6 +269,13 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   products off the web with `_web ? v ~/ d : (v * m) >>> s`, which every
   compiler folds. Splitting a five-digit chain of dependent divisions
   (`~/ 7225`, then 3 + 2 digits) made an encoder 15-40% faster.
+- **A divisor fixed for one call gets a reciprocal made once per call.**
+  Format-preserving encryption divides by its radix many times a call: a
+  reciprocal by the round-up method, checked at both ends of every
+  quotient for every radix the API takes, took 256 numerals of radix 256
+  from 297 to 175 µs. For 16 divisions a call it lost 1-4%: making it
+  costs more than a few hardware divides. A value that fits in 31 bits
+  stays one `int`, with no limbs: 16 digits 1.60 to 1.15 µs.
 - **All 64 bits are usable on the VM.** `int` wraps modulo 2^64 and `>>>`
   is unsigned, so a product may reach the sign bit and still shift
   correctly, `a - b * c` is exact modulo 2^64 when the true result is
@@ -302,6 +318,29 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   + (w >>> 32); lo = (w << 32) | (rl & m32)` has no intermediate overflow
   and beat summing the middle terms by 9-10%. Return both results directly;
   never stash one in a top-level variable.
+- **Write out the Montgomery arithmetic of a fixed modulus, by a script.**
+  For a 384-bit prime in 32-bit limbs, a script wrote out the multiply, the
+  square, the addition and the subtraction, and checked each against the
+  generic loops over 200,000 inputs and the edge values. The generic class
+  reaches them by `identical(m, theModulus)`, and its multiply sends
+  `a == b` to the square. The product scans columns: each 32x32 product
+  adds its low half to its column and its high half to the next, so no
+  carry chain waits, and the columns stay below 2^37. Where -m^-1 mod 2^32
+  is 1, the Montgomery factor of a column is its low word, and its multiple
+  of m adds or subtracts it at a few fixed columns, with no multiply.
+  Multiply 451 to 73 ns, square 49-52, add 44.8 to 17.6, subtract 32.7 to
+  13.8; a modulus of no such form (a curve order) 431 to 118 ns. Other
+  moduli keep the loops, so test the loops with one.
+- **Slide a window over a public exponent.** A power bit by bit costs a
+  square per bit and a multiply per 1 bit, and an inverse by Fermat has
+  nearly all ones. A window of up to 4 bits that ends in a 1, over 8 odd
+  powers made first, costs one multiply a window: an ECDSA signature 0.32
+  to 0.26 ms, a verification 1.01 to 0.94. Only the exponent decides the
+  branches, so the base may be secret.
+- **Give each point operation its own formula.** On an elliptic curve, a
+  doubling by an exception-free doubling formula instead of the complete
+  addition of P to itself took 1.53 to 1.30 µs, and an addition of an
+  affine point saves a multiply and the work of its Z.
 - **Tried and lost:** a reciprocal through `double`; a branchless fix-up
   where the branch is predictable; a sum of products instead of Horner's
   rule for 5 digits; multiplying each output limb's wrapped terms by 19
@@ -344,25 +383,22 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   range removed bounds checks (+4%).
 - **Where it cannot, `@pragma('vm:unsafe:no-bounds-checks')`** removes the
   checks from a function. It pays where an index moves by a variable step
-  or is computed: a decode loop 9-49% at every size and input mix; an
-  encoder writing 2 or 4 bytes per element at a running position
-  (`out[p++]`) into a worst-case buffer 1.3-1.4x from 32 B to 1 MB; in
-  hashes and checksums, blocks read in place 1.1-1.47x, S-box tables
-  1.17-1.35x, a schedule read through a permutation (`m[s[k]]`) 1.05-1.4x,
-  memory blocks at computed offsets 1.09-1.23x, a checksum loop 1.14-1.64x;
-  entropy decoders indexing tables by the bits they read 1.04-1.21x, and
-  an entropy encoder 1.1x. In ciphers, after one check of the round keys
-  and the block: AES block functions 5-12% in every mode (each ~15%
-  smaller), Twofish 4-7% (8 independent S-box lookups a half-round), a
-  4-bit-table GHASH multiply another 8-13% (each site ~25% smaller), and
-  keystream rounds 1-9%. Constant indices gained 0-9% (7.5-9% over the
-  10-limb `Int64List`s of a field arithmetic). Reads already bounded by a
-  check before the loop gained nothing, nor did serial chains of table
-  lookups where each index comes from the last (a CRC one byte at a time,
-  an S-box round, Blowfish's F-function): their latency hides the checks.
-  Nor did a CBC-MAC loop around a block cipher call that has the pragma
-  itself (-1.9% to +2.3%, within noise). A lattice base multiply ran 0-5%
-  slower with it.
+  or is computed, and little where the checks were cheap or hidden:
+
+  | Where | Speedup |
+  |---|---|
+  | a decode loop | 9-49% at every size and input mix |
+  | an encoder writing 2 or 4 bytes per element at `out[p++]` into a worst-case buffer | 1.3-1.4x from 32 B to 1 MB |
+  | hashes and checksums: blocks read in place, S-box tables, a schedule read through a permutation (`m[s[k]]`), memory blocks at computed offsets, a checksum loop | 1.05-1.64x (1.1-1.47x, 1.17-1.35x, 1.05-1.4x, 1.09-1.23x, 1.14-1.64x) |
+  | entropy coders indexing tables by the bits they read | decoders 1.04-1.21x, an encoder 1.1x |
+  | AES block functions, after one check of the round keys and the block | 5-12% in every mode, each ~15% smaller |
+  | Twofish, 8 independent S-box lookups a half-round | 4-7% |
+  | a 4-bit-table GHASH multiply | 8-13%, each site ~25% smaller |
+  | keystream rounds | 1-9% |
+  | modular arithmetic written out at three offsets, after one range check of them | add 1.27x (20.9 to 16.5 ns), subtract 1.38x |
+  | other constant indices | 0-9% (7.5-9% over the 10-limb `Int64List`s of a field arithmetic) |
+  | reads bounded by a check before the loop; serial lookups where each index comes from the last (a CRC a byte at a time, an S-box round, Blowfish's F-function), whose latency hides the checks; a CBC-MAC loop around a block call that has the pragma | nothing (-1.9% to +2.3%) |
+  | a lattice base multiply | 0-5% slower |
 
   A wrong index then corrupts memory instead of throwing, so use it only
   with a proof in a comment that holds for every list a caller can pass:
@@ -374,7 +410,9 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
     word of known width indexes it, and a caller's offset or range, or a
     public field it can set such as a buffer position, once per call with a
     `RangeError` (a block function reading 64 bytes at `offset` checks
-    `0 <= offset <= block.length - 64`);
+    `0 <= offset <= block.length - 64`; one reading L words at each of o, a
+    and b checks `(o | a | b) >= 0` and each `<= s.length - L` in one
+    test, and throws from an out-of-line function);
   - prove each buffer's length from where it is made (the encoder's:
     `width` bytes per element, and no element writes more), since touching
     the last element checks nothing under the pragma;
@@ -395,12 +433,6 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   class's own `[]` still checks. So the proof must hold for every caller
   and every list type, not only the ones a test passes. dart2js and
   dart2wasm ignore it; `vm:align-loops` changed nothing.
-- **Move throws out of inlined helpers** into a
-  `@pragma('vm:never-inline')` function that returns `Never`: a validator
-  inlined several times per loop pass, each copy building a
-  `FormatException` with an interpolated message, then made its decode loop
-  8-22% faster. On a function the VM already kept out of line, the pragma
-  changed nothing.
 - **Keep sentinels out of the fast path:** nest the whole fast path inside
   `if (ok)` instead of setting a sentinel and testing it later. A combined
   check that ranked +20% in a prototype lost 3% the sentinel way and won 5%
@@ -447,16 +479,23 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   small integer. Don't inline the builder: it runs once, and 16 inlined
   copies made one program 19 KiB larger. Small tables, and tables that
   follow from no rule (bcrypt's digits of pi), stay `const`.
+- **Multiply a fixed point through a table of its multiples.** A secret
+  scalar times a curve's base point, with rows of 8 multiples and 4
+  doublings between rows, took 65.6 to 24.7 µs on one curve. On another, a
+  comb of 97 rows of 8 for signed digits from -8 to 7, with no doubling,
+  took 0.85 to 0.25 ms; signed digits halve each row. Each digit reads its
+  whole row under masks, negates y under a mask, and adds, keeping the sum
+  by a mask for a digit other than 0: no time or index depends on the
+  scalar.
 - **Count the calls a table built on first use needs to pay back, then cut
-  its build.** A fixed-base table for an elliptic-curve multiply cut each
-  call from 65.6 to 24.7 µs, but the first call of a fresh process took
-  406 µs, against 86 µs for the old method's own first call. Building all
-  256 entries in projective coordinates and taking them to affine with one
-  shared inversion, instead of one per row of 8, cut the build from 321 to
-  166 µs and the first call to 255 µs: the table pays from the 6th call
-  instead of the 9th. Compare first calls in fresh processes, not with the
-  old method's steady state, and say the break-even where the table goes
-  in.
+  its build.** The first table above cut each call to 24.7 µs, but the
+  first call of a fresh process took 406 µs, against 86 µs for the old
+  method's own first call. Building all 256 entries in projective
+  coordinates and taking them to affine with one shared inversion, instead
+  of one per row of 8, cut the build from 321 to 166 µs and the first call
+  to 255 µs: the table pays from the 6th call instead of the 9th. Compare
+  first calls in fresh processes, not with the old method's steady state,
+  and say the break-even where the table goes in.
 - **Declare no other global** in a library that applications ship: no
   `var`, no `late` without `final`, no `final` that caches a result, a
   buffer or state between calls. Keep state in objects and a second result
@@ -577,6 +616,10 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 
 ## 15. Benchmarking traps
 
+The `benchmark` skill holds the procedure: aligned builds on both sides,
+quick runs confirmed by standard ones, `--verify`, and one benchmark at a
+time on a quiet machine. These traps decide what a measurement measures.
+
 - **Three sizes, all of them matter:** large (1-2 MB), 1 KB, and the tiny
   inputs that are the real use of keys, MACs, OTPs and IDs. A change that
   wins large and loses tiny is a trade-off for the maintainer, not a win.
@@ -591,14 +634,8 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   faster in the full suite): decide short inputs in the full program. Two
   pragmas that each won 2-5% read 15-24% slower together at 32 bytes and
   1 KiB in a one-file benchmark, and 1-4% faster in the full program.
-- **Confirm a quick-run regression with standard runs:** two modes read
-  7-23% slower once in a quick A/B, and 4-11% faster in standard runs.
 - **Adding variants shifts a program ~10%** (code layout, type flow):
   compare within one program, alternate the order and pool processes.
-- **Code placement alone moves a tight loop:** table loops whose code did
-  not change ran 7-90% slower in one build; compiled on both sides with
-  `--extra-gen-snapshot-options=--align-all-loops`, they matched within
-  1.4%. When a row the change cannot reach moves, compare aligned builds.
 - **Measure the harness:** an empty closure benchmark costs ~1.3 ns a run
   in AOT code (microbench 0.10.3 and later; ~2.4 ns before). Consume
   results cheaply (`.length`), not with an expensive sink (one made a
@@ -611,16 +648,11 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   lose on another.
 - **Build inputs lazily:** 2.7 GB built up front made GC charge the
   libraries that allocate (8.9 against 19.7 Gbps).
-- **Give every row comparable output and run with `--verify`:** it catches
-  a competitor that skipped work (no tag, an unfinished `processBytes`, a
-  padded stream mode, an 8-bit counter).
 - **Equality first, timing second:** a wrong constant can still give
   correct output through a fix-up path, only slower (30x for a mistyped
   reciprocal). If a variant is inexplicably slow, check its constants.
 - **Realistic parameters:** benchmark KDFs at the presets users pick, not
   toy costs whose setup dominates.
-- **One benchmark at a time** on a quiet machine, never beside compiles or
-  tests.
 
 ## 16. Proving it
 

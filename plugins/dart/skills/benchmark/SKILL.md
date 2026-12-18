@@ -107,7 +107,8 @@ dart run benchmark/benchmark.dart --quick --filter='<Display Name> /'
 Every library should produce a number, with ratios plausible next to the
 neighbouring rows in BENCHMARK.md. A competitor several times faster
 usually skipped work (another input type or content, setup outside
-`run()`, an unfinished buffered call, a missing direction or tag).
+`run()`, an unfinished buffered call, a missing direction or tag, a padded
+stream mode, an 8-bit counter).
 `--verify` catches most of it; skip it only where outputs legitimately
 differ (time-based or random values).
 
@@ -138,30 +139,44 @@ notes suggest. For suite rows, `benchmark/benchmark.dart` with `--filter`.
 
 ### B2. Baseline, then candidate
 
-The baseline is `HEAD` unless the owner names another ref:
+The baseline is `HEAD` unless the owner names another ref. Compile both
+sides with aligned loops: code placement alone moved table loops whose
+code did not change by 7-90%, and aligned on both sides they matched
+within 1.4%. A benchmark file is a program of its own, so its exe takes
+microbench's options:
 
 ```sh
-mkdir -p build
+mkdir -p build/ab
 git worktree add ../<repo>-baseline HEAD
-(cd ../<repo>-baseline && dart pub get && dart run microbench benchmark/<name>.dart --save=../<repo>/build/before.jsonl)
+(cd ../<repo>-baseline && dart pub get && dart compile exe --extra-gen-snapshot-options=--align-all-loops benchmark/<name>.dart -o ../<repo>/build/ab/before.exe)
 git worktree remove --force ../<repo>-baseline
-dart run microbench benchmark/<name>.dart --baseline=build/before.jsonl --save=build/after.jsonl
+dart compile exe --extra-gen-snapshot-options=--align-all-loops benchmark/<name>.dart -o build/ab/after.exe
+build/ab/before.exe --quick --save=build/ab/before.jsonl
+build/ab/after.exe --quick --baseline=build/ab/before.jsonl --save=build/ab/after.jsonl
 ```
 
-`dart run microbench <file>` compiles to native and runs it (`--target=jit`
-for the JIT). The second run prints Before/After/Change/Verdict; a
-`regression` is a significant change past `--threshold` (5%).
-`dart run microbench diff build/before.jsonl build/after.jsonl` compares
-saved runs again without measuring.
+Compile both before measuring; the two runs then go one after the other on
+a quiet machine. The second prints Before/After/Change/Verdict; a
+`regression` is a significant change past `--threshold` (5%), and any
+regression sets exit code 1, even in a row the change cannot reach, such
+as a peer library's. Confirm one in standard runs (no `--quick`) of both
+sides before calling it, and go to `--full` only for a close call: two
+modes read 7-23% slower once in a quick A/B and 4-11% faster in standard
+runs. `dart run microbench diff build/ab/before.jsonl build/ab/after.jsonl`
+compares saved runs again without measuring. `dart run microbench <file>`
+compiles and runs in one step, without aligned loops (`--target=jit` for
+the JIT).
 
 **Web-only code** (a 32-bit twin, a JS-specific branch): the VM numbers say
 nothing about it, so measure it on node (`--target=wasm` for dart2wasm);
 otherwise skip node. V8 can put a whole process in a slow mode, so pool at
-least 6 processes a side: run the B2 commands on both sides with
-`--target=js --processes=6`. The runner runs the program once per process
-and pools their samples, and `--baseline` compares as on the VM. This needs
-microbench 0.10.3 or later (`dart pub upgrade microbench`); before it, a
-web program measured in one process and refused `--baseline`.
+least 6 processes a side: measure both sides with `dart run microbench
+benchmark/<name>.dart --target=js --processes=6`, with `--save` in the
+baseline worktree and `--baseline` in the candidate. The runner runs the
+program once per process and pools their samples, and `--baseline`
+compares as on the VM. This needs microbench 0.10.3 or later
+(`dart pub upgrade microbench`); before it, a web program measured in one
+process and refused `--baseline`.
 
 A competitor whose package does not compile to JS goes out of the program,
 on both sides.
@@ -190,7 +205,9 @@ machine, `dart --version` and the target (native, JIT, JS, wasm). Then:
 - **Regressions:** past 3% at any size on the VM, called out, not averaged
   away. A node or wasm slowdown in shared code is reported, not a reason to
   drop a VM win. Faster on large inputs but slower on small ones is the
-  maintainer's trade-off.
+  maintainer's trade-off. A row the change cannot reach, such as a peer
+  library's, that moves is noise or placement: say so, and judge the
+  change's rows against it.
 - **Competitors:** say if the package lost a `[best]` mark it held.
 - The test run proving identical output, and a proposed commit message with
   the numbers.
@@ -229,6 +246,9 @@ Then check the diff of BENCHMARK.md:
 
 - A cell that moved more than about 2× with no change to that algorithm is
   suspect: rerun that file first.
+- With `--update`, only the measured cells and the peak memory of the
+  `> Measured on` line, which comes from the runs just made, should
+  change.
 - A row that moved while its algorithm didn't: read its `run()` against
   part A again. An API change can make one row do more work (a wrapper
   that now encodes its `String`), and rows that read a `String`'s

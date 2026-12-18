@@ -55,7 +55,8 @@ regression tests go, which references to trust, and its known traps.
    fix the ones that fail.
 7. **Check every platform the bug could live on.** Number handling
    differs between the VM, JavaScript and WebAssembly: run the regression
-   test on each.
+   test on each, and on the SDK it failed on when that is not the current
+   one (the `testing` skill says how).
 8. **Finish:** the `preflight` skill, all green. Then the
    `commit-and-changelog` skill: a fix users can observe gets a 🐛 **Fixes**
    bullet saying what was wrong and for which inputs; a change of output is

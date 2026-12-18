@@ -24,7 +24,10 @@ cannot know.
   "Generated with" footer in commits or pull requests.
 - **Leave the owner's work alone.** Changes you did not make stay out of
   your commits and out of your CHANGELOG bullets; name them in the report.
-- **Never** amend, rebase, force-push or skip hooks unless asked.
+- **Never** amend, rebase, force-push or skip hooks unless asked. A
+  force-push names the commit it replaces,
+  `git push --force-with-lease=<branch>:<old sha>`, so a push made
+  meanwhile is refused, not lost.
 
 ## Steps
 
@@ -34,7 +37,8 @@ cannot know.
    git diff --stat; git diff --cached --stat
    ```
    Note what was staged before you started, and which files you did not
-   touch.
+   touch. Read it again just before committing: the owner may stage files
+   while you work, and those stay out unless they say otherwise.
 2. **Split it into logical commits.** One change per commit: a feature
    with its tests and docs is one; an unrelated fix, a tooling change or a
    regenerated benchmark is another. List the files of each. A change to
@@ -97,6 +101,23 @@ cannot know.
 6. **Commit, if asked.** Stage the listed paths by name, never `git add -A`
    or `git add .`. Then `git status --short` to confirm that only the
    owner's untouched work remains.
+
+   To commit part of the changes while the owner's other work stays staged
+   or in the working tree, build the commit in an index of its own and
+   leave the working tree alone:
+   ```sh
+   git diff --output=<scratch>/fix.patch -- <paths>     # against HEAD
+   export GIT_INDEX_FILE=<scratch>/index
+   git read-tree HEAD
+   git apply --cached --check <scratch>/fix.patch && git apply --cached <scratch>/fix.patch
+   git commit -F <scratch>/message.txt                  # --amend only when asked
+   unset GIT_INDEX_FILE
+   git reset -q HEAD -- <paths>                         # the real index follows HEAD there
+   ```
+   Write the patch with `git diff --output`, not a shell redirect, which
+   can change its line endings, so that `git apply` refuses it. When the
+   working tree mixes the change with other edits, make the patch in a
+   worktree of `HEAD` that holds the change alone.
 
 ## Report
 
