@@ -1,4 +1,4 @@
-# _next_
+# 0.7.5
 
 The skills add what elliptic-curve, key-agreement and AES-mode work
 measured, compile both sides of every benchmark A/B with aligned loops,
