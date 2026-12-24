@@ -1,3 +1,18 @@
+# _next_
+
+- 📝 **Documentation**
+  - `optimize`, big numbers: 28-bit limbs with late carries, four rows a
+    pass, a square of its own and a masked table read a limb at a time (a
+    2048-bit RSA private-key operation 3.7 to 2.4 ms), with what lost;
+    limbs as doubles in a `Float64List` on the web (a 1024-bit product
+    16.4 to 5.7 µs), and a shift cutting a carry sum at 32 bits there.
+  - `optimize`, inlining: `vm:align-loops` with `vm:unsafe:no-interrupts`
+    gain 3-8% together on a function of tight multiply-and-add loops, and
+    nothing where a loop body does real work.
+  - `optimize`: read the SDK's own sources when its routine is the one to
+    beat; the costs of a missing multiply-high, of `double.toInt()` and of
+    a loop the compiler does not unroll.
+
 # 0.7.5
 
 The skills add what elliptic-curve, key-agreement and AES-mode work

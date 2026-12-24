@@ -25,6 +25,13 @@ lesson.
    off means a stall: an allocation, a call not inlined, an interface call,
    a division, a dependency chain. Time what you cannot change (an SDK
    call, the output allocation): if that alone reaches the target, stop.
+   When an SDK routine is the one to beat, read how it is built. The
+   installed SDK ships its library sources (`lib/_internal/vm/lib` and
+   `vm_shared/lib`): a member marked `@pragma("vm:recognized",
+   "asm-intrinsic")` is hand-written machine code, which may use
+   instructions no Dart source compiles to (section 9), and
+   `runtime/docs/pragmas.md` in the SDK repository lists every pragma the
+   VM honours.
 3. **Prototype in a scratch file** outside `lib/`: `v0` (the current code),
    the variants, an equality check, then timing, as a native exe (JIT ranks
    differently). It ranks only arithmetic-bound ideas: fed several list
@@ -43,6 +50,9 @@ lesson.
 | `x ~/ d`, `d` a compile-time constant | ~0.8 ns: the VM multiplies |
 | `(x * m) >>> e`, a multiply-shift | ~0.5 ns |
 | `(x / d).toInt()` or `.floor()` | slower than `~/` |
+| `a * b` of two `int`s | the low 64 bits only: no member gives the high half |
+| `double.toInt()` | a conversion, a range check and a slow path: +0.2-0.4 ns over the multiply it follows |
+| one loop pass | its counter, compare and stack check, every pass: the AOT compiler does not unroll |
 | a call that is not inlined | several ns, often more than the work |
 | a `Uint8List` byte load with its bounds check | ~0.35 ns per byte, whatever the unroll |
 | a `sublist` or a new typed-data view | an allocation: never per block |
@@ -253,10 +263,17 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   sizes (section 16) to see it. `@pragma('vm:never-inline')` leaves one
   copy, but at an address that decides its speed: a timing loop calling one
   method per pass took 1.54 ns a pass out of line, against 1.35 inlined;
-  adding `@pragma('vm:align-loops')` brought it back to 1.36. Where a loop
-  body does real work, aligning it changed nothing (section 11).
-  `@pragma('vm:unsafe:no-interrupts')`, which drops the check at each loop
-  pass, gained nothing measurable there either.
+  adding `@pragma('vm:align-loops')` brought it back to 1.36.
+- **Two loop pragmas, for a function that is only tight loops.**
+  `@pragma('vm:align-loops')` aligns every loop header of the function (to
+  32 bytes on x64 and arm64) and is safe: it gives each build what an
+  aligned benchmark build measures. `@pragma('vm:unsafe:no-interrupts')`
+  drops the stack check of every loop pass, through which the VM delivers
+  messages and schedules its collector, so keep it to functions that run
+  for microseconds and allocate nothing. On multiply-and-add loops over
+  limbs, each alone gave 0-3% and the two together 3% on a product and
+  7-8% on a square. Where a loop body does real work per pass (a hash
+  round, a field multiply written out), neither changed anything.
 
 ## 9. Arithmetic
 
@@ -318,6 +335,29 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   + (w >>> 32); lo = (w << 32) | (rl & m32)` has no intermediate overflow
   and beat summing the middle terms by 9-10%. Return both results directly;
   never stash one in a top-level variable.
+  It costs four multiplies and their carries a product, so it is for a few
+  wide products, not for the inner loop of a big number: there, narrower
+  limbs with late carries win (next).
+- **A big-number product in Dart: narrow limbs, late carries, several rows
+  a pass.** The SDK's `BigInt` multiplies 64-bit words by a 64x64 -> 128
+  instruction in hand-written loops (0.55 µs a 1024-bit Montgomery
+  product), which Dart source cannot emit, and its time follows its
+  values. What reaches 0.85 µs, in a time fixed by the length:
+  - limbs of 28 bits, whose products of 56 bits add up in the 64-bit slots
+    of a `Uint64List` for 64 rows before any carry moves: 1.11 µs, against
+    1.8-2.1 for 32-bit limbs with a carry at every step;
+  - two rows a pass (the second row's Montgomery factor is taken once the
+    first has reached its slot), which halves the stores: 1.11 to 0.97;
+    four rows, with the first four slots written out: 0.85;
+  - a square of its own, each product of two different limbs made once and
+    doubled, in the same four-row pass: 0.79;
+  - a masked read of a 16-entry table a limb at a time, with one store for
+    the 16 reads and the masks in locals, instead of an entry at a time:
+    658 to 173 ns for 37 words, 8% of a 2048-bit RSA private-key
+    operation.
+  Together they took that operation from 3.7 to 2.4 ms, 1.65 times
+  `BigInt.modPow`'s; its public operation, nearly all squares, is 20%
+  faster than `BigInt`'s.
 - **Write out the Montgomery arithmetic of a fixed modulus, by a script.**
   For a 384-bit prime in 32-bit limbs, a script wrote out the multiply, the
   square, the addition and the subtraction, and checked each against the
@@ -341,6 +381,15 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   doubling by an exception-free doubling formula instead of the complete
   addition of P to itself took 1.53 to 1.30 µs, and an addition of an
   affine point saves a multiply and the work of its Z.
+- **Tried and lost for big numbers:** columns summed in one register, with
+  no store in the inner loop (25-30% slower: every add waits for the one
+  before); the square first and its reduction after, in two passes (7%
+  slower than one pass); limbs of 52 bits, the low half of a product from
+  the integer multiply and the bits above from a multiply of doubles put
+  right by one known bit (exact, but 1.5-1.7 ns a product where 1.18 broke
+  even, as each `toInt()` checks its range); limbs as doubles (4x slower
+  than integers on the VM, though they win on the web, section 14); a
+  wider window where each table read grows with it.
 - **Tried and lost:** a reciprocal through `double`; a branchless fix-up
   where the branch is predictable; a sum of products instead of Horner's
   rule for 5 digits; multiplying each output limb's wrapped terms by 19
@@ -432,7 +481,7 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
   the whole program passes only one list class; with two classes, each
   class's own `[]` still checks. So the proof must hold for every caller
   and every list type, not only the ones a test passes. dart2js and
-  dart2wasm ignore it; `vm:align-loops` changed nothing.
+  dart2wasm ignore it.
 - **Keep sentinels out of the fast path:** nest the whole fast path inside
   `if (ok)` instead of setting a sentinel and testing it later. A combined
   check that ranked +20% in a prototype lost 3% the sentinel way and won 5%
@@ -565,6 +614,18 @@ costs an order of magnitude. On dart2js `setRange` lost 5-15% even between
 - **Never `BigInt` in a hot path:** 16-bit limbs that keep every
   intermediate below 2^53 were ~15x faster. A 32x32 -> 64 multiply is four
   16x16 partial products.
+- **Keep the limbs of a big number as doubles in a `Float64List`.** Each
+  read of a `Uint32List` is converted to a double before it is multiplied;
+  a list of doubles is read as it is, which halved a Montgomery product
+  summed by columns. Limbs can then be as wide as the sums allow (2 n
+  products below 2^53: 20 bits up to 8192-bit numbers), a third fewer
+  products than 16 bits: 16.4 to 5.7 µs a 1024-bit product on node, and
+  4.4 with a square of its own. Take a carry with
+  `(x * 2^-w).floorToDouble()`, and copy the factors in per call. Two
+  integer sums a column, each kept below 2^32, were slower than one.
+- **A shift cuts a sum at 32 bits:** `x >>> w` of a carry sum above 2^32
+  is wrong on the web and right on the VM. Write `x ~/ 2^w` in code both
+  run.
 - **64-bit registers as a class** (hi/lo fields) were 1.5-1.9x faster than
   index-based helpers over a `List<int>`; allocate them in the constructor,
   never per call.
