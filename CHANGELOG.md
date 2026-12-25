@@ -1,4 +1,4 @@
-# _next_
+# 0.7.6
 
 The four largest skills are a third shorter, and `optimize` adds what
 big-number work measured.
