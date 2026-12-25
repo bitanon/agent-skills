@@ -1,6 +1,12 @@
 # _next_
 
+The four largest skills are a third shorter, and `optimize` adds what
+big-number work measured.
+
 - 📝 **Documentation**
+  - `optimize`, `security-audit`, `benchmark` and `testing` are a third
+    shorter, to cost fewer tokens a session: each trick keeps its rule and
+    one number, and no rule or section number changed.
   - `optimize`, big numbers: 28-bit limbs with late carries, four rows a
     pass, a square of its own and a masked table read a limb at a time (a
     2048-bit RSA private-key operation 3.7 to 2.4 ms), with what lost;
