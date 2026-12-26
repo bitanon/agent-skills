@@ -97,6 +97,11 @@ commit message. Keep this file short: the story of a change is not a rule.
   Programs pass `Uint8List`, `List<int>` and `String.codeUnits` to the same
   code: branch on the type (`if (input is Uint8List)`) and give each loop
   one class (up to 1.8x). The typed branch can drop its `& 0xFF` masks.
+- **`is Uint8List` does not fix a class:** a view is another one, so a
+  program that hashes a view anywhere made `block[j]` a call in that
+  branch too (a hash 1.3-2x slower, in a benchmark that passed no view).
+  `ByteData` has one class: read blocks through `asByteData`, or from a
+  buffer the object made itself.
 - **Whole-program type flow decides it, so untouched code moves:** a mode
   fell to 0.87x when only other files changed. Pass a shared core only
   plain lists, never a view: copy each block into a plain `Uint32List(4)`.
@@ -117,7 +122,9 @@ commit message. Keep this file short: the story of a change is not a rule.
   call and copy otherwise. Views are little-endian on every VM target.
 - **Below a few KB, `chunk.buffer.asByteData(offset, length)`** read with
   `getUint64(i, Endian.little)` beats a view by 8-16%: no setup. Never
-  `ByteData.view`, which adds a call the VM does not inline.
+  `ByteData.view`, which adds a call the VM does not inline. For big-endian
+  words read little-endian and swap by mask and shift (bytes, pairs,
+  halves): `Endian.big` swaps in more steps and lost 3-6%.
 - **Align, then go wide:** bytes until `(offsetInBytes + i) & 7 == 0`, then
   a `Uint64List.view(buffer, 0, ...)`: +10% to 2x.
 - **Process in place instead of copying blocks** (7.1 to 41 Gbps).

@@ -1,3 +1,10 @@
+# _next_
+
+- 📝 **Documentation**
+  - `optimize`: an `is Uint8List` branch does not fix the list class, so
+    read blocks through a `ByteData`; and read big-endian words
+    little-endian with a mask-and-shift swap.
+
 # 0.7.6
 
 The four largest skills are a third shorter, and `optimize` adds what
